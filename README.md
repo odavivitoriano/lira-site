@@ -27,6 +27,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 | `Salmo 42` | não | Aparece como rótulo. Aceita `Salmos 42 e 43`, `Sl 42`. |
 | `Título da meditação` | não | Título grande. Sem título, o salmo vira o título. |
 
+- **Manual:** o arquivo com número `00` (ex.: `00 - Manual da LIRA.pdf`) não entra na lista. Ele aparece na seção "Entenda como fazer as meditações" e abre em `pacificadores.org/paci27-lira/manual`.
 - Arquivo que começa com `_` (ex.: `_rascunho.pdf`) **não aparece** no site.
 - Só PDFs soltos na pasta aparecem; subpastas são ignoradas.
 - Para tirar uma meditação do ar, mova o arquivo para fora da pasta ou renomeie com `_` na frente.
@@ -46,6 +47,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 | Link | Abre |
 |---|---|
 | `pacificadores.org/paci27-lira/hoje` | sempre a meditação mais recente, já no leitor |
+| `pacificadores.org/paci27-lira/manual` | o manual (arquivo 00) |
 | `pacificadores.org/paci27-lira/05` | a meditação 05 (troque pelo número) |
 
 No leitor, o botão **Copiar link** copia o link da meditação aberta.

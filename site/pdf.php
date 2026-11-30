@@ -103,10 +103,18 @@ if (!is_file($arquivo) || filesize($arquivo) < 100) {
 $nome = isset($_GET['nome']) ? preg_replace('/[^A-Za-z0-9._-]/', '', (string) $_GET['nome']) : '';
 if ($nome === '' || substr($nome, -4) !== '.pdf') $nome = 'LIRA.pdf';
 
-header('Content-Type: application/pdf');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: public, max-age=3600');
-header('Content-Disposition: ' . (isset($_GET['baixar']) ? 'attachment' : 'inline') . '; filename="' . $nome . '"');
+if (isset($_GET['baixar'])) {
+    // Baixar: tipo genérico + "attachment" para o celular salvar o arquivo
+    // em vez de abrir o visualizador de PDF.
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . $nome . '"; filename*=UTF-8\'\'' . rawurlencode($nome));
+    header('Cache-Control: private, no-transform, max-age=3600');
+} else {
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . $nome . '"');
+    header('Cache-Control: public, no-transform, max-age=3600');
+}
 if ($conteudo !== null) {
     header('Content-Length: ' . strlen($conteudo));
     echo $conteudo;

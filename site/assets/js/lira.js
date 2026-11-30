@@ -31,9 +31,11 @@
   function urls(id, numero) {
     var e = encodeURIComponent(id);
     var pdf = BASE + "pdf.php?id=" + e;
+    var nome = "LIRA-meditacao-" + dois(numero) + ".pdf";
     return {
       pdf: pdf,
-      baixar: pdf + "&baixar=1&nome=LIRA-meditacao-" + dois(numero) + ".pdf",
+      nome: nome,
+      baixar: pdf + "&baixar=1&nome=" + nome,
       drive: "https://drive.google.com/file/d/" + e + "/view"
     };
   }
@@ -61,8 +63,10 @@
     return { numero: numero, salmo: salmo, titulo: resto.join(" — ") };
   }
 
+  // Devolve { itens, manual }. O arquivo com número 00 ("00 - Manual.pdf") é o manual:
+  // não entra na lista de meditações, ganha uma seção própria e o link /manual.
   function prepara(arquivos) {
-    var itens = arquivos.map(function (a) {
+    var todos = arquivos.map(function (a) {
       var info = leNome(a.nome);
       return {
         id: a.id,
@@ -73,6 +77,15 @@
         criado: new Date(a.criado)
       };
     });
+    var manual = todos.filter(function (i) { return i.numero === 0; })
+      .sort(function (a, b) { return b.criado - a.criado; })[0] || null;
+    if (manual) {
+      manual.manual = true;
+      manual.urls = urls(manual.id, 0);
+      manual.urls.nome = "LIRA-manual.pdf";
+      manual.urls.baixar = manual.urls.pdf + "&baixar=1&nome=LIRA-manual.pdf";
+    }
+    var itens = todos.filter(function (i) { return i.numero !== 0; });
     // Sem número no nome? Numera pela ordem de publicação, depois do maior número usado.
     var maior = itens.reduce(function (m, i) { return i.numero ? Math.max(m, i.numero) : m; }, 0);
     itens.filter(function (i) { return !i.numero; })
@@ -80,7 +93,7 @@
       .forEach(function (i) { i.numero = ++maior; });
     itens.forEach(function (i) { i.urls = urls(i.id, i.numero); });
     itens.sort(function (a, b) { return (a.numero - b.numero) || (a.criado - b.criado); });
-    return itens;
+    return { itens: itens, manual: manual };
   }
 
   // ---------- links próprios ----------
@@ -89,12 +102,12 @@
   var BASE = (document.querySelector("base") || {}).href || (location.origin + location.pathname.replace(/[^/]*$/, ""));
   var DEMO = /[?&]demo\b/.test(location.search);
   function rotaPedida() {
-    var m = location.search.match(/[?&]m=(hoje|\d{1,3})\b/);
+    var m = location.search.match(/[?&]m=(hoje|manual|\d{1,3})\b/);
     if (m) return m[1];
     var resto = location.href.split("?")[0].split("#")[0].slice(BASE.length).replace(/\/$/, "");
-    return /^(hoje|\d{1,3})$/.test(resto) ? resto : null;
+    return /^(hoje|manual|\d{1,3})$/.test(resto) ? resto : null;
   }
-  function linkDe(item) { return BASE + dois(item.numero) + (DEMO ? "?demo" : ""); }
+  function linkDe(item) { return BASE + (item.manual ? "manual" : dois(item.numero)) + (DEMO ? "?demo" : ""); }
   function mudaEndereco(url) { try { history.replaceState(null, "", url); } catch (e) {} }
 
   // ---------- leitor ----------
@@ -184,8 +197,9 @@
     itemAberto = item;
     mudaEndereco(linkDe(item));
     $("leitor-copiar").textContent = "Copiar link";
-    $("leitor-titulo").textContent = "Meditação " + dois(item.numero) + (item.salmo ? " · " + item.salmo : "");
+    $("leitor-titulo").textContent = item.manual ? item.titulo : "Meditação " + dois(item.numero) + (item.salmo ? " · " + item.salmo : "");
     $("leitor-baixar").href = item.urls.baixar;
+    $("leitor-baixar").setAttribute("download", item.urls.nome);
     $("leitor-aba").href = item.urls.pdf;
     if (!leitor.open) leitor.showModal();
     document.body.style.overflow = "hidden";
@@ -212,6 +226,26 @@
   });
   $("leitor-fechar").addEventListener("click", fechaLeitor);
 
+  // ---------- baixar ----------
+  // Navegadores de dentro do Instagram, Facebook, TikTok etc. não deixam baixar arquivos.
+  // Neles, em vez de falhar em silêncio, explicamos como abrir no navegador do celular.
+  var NAVEGADOR_DE_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(navigator.userAgent || "");
+  var aviso = $("aviso"), avisoTempo = null;
+  function mostraAviso(texto) {
+    $("aviso-texto").textContent = texto;
+    (leitor.open ? leitor : document.body).appendChild(aviso); // dentro do leitor, se ele estiver aberto
+    aviso.hidden = false;
+    clearTimeout(avisoTempo);
+    avisoTempo = setTimeout(function () { aviso.hidden = true; }, 12000);
+  }
+  $("aviso-fechar").addEventListener("click", function () { aviso.hidden = true; });
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[data-baixar]");
+    if (!a || !NAVEGADOR_DE_APP) return;
+    ev.preventDefault();
+    mostraAviso("O navegador de dentro deste aplicativo não baixa arquivos. Toque no menu (os três pontinhos) e escolha “Abrir no navegador” para baixar a meditação.");
+  });
+
   function botaoLer(item, classe, texto) {
     var b = el("button", { type: "button", "class": classe, text: texto });
     b.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo);
@@ -219,7 +253,8 @@
     return b;
   }
   function linkBaixar(item, classe, texto) {
-    var a = el("a", { "class": classe, href: item.urls.baixar, text: texto });
+    var a = el("a", { "class": classe, href: item.urls.baixar, text: texto, "data-baixar": "" });
+    a.setAttribute("download", item.urls.nome);
     a.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo + " (PDF)");
     return a;
   }
@@ -325,11 +360,38 @@
     $("todas").hidden = itens.length < 2;
   }
 
-  function mostra(itens) {
+  // Seção do manual (arquivo 00), logo abaixo do destaque
+  function desenhaManual(manual) {
+    var secao = $("manual");
+    if (!manual) { secao.hidden = true; return; }
+    var ler = el("button", { type: "button", "class": "botao botao--preto", text: "Ler o manual" });
+    ler.addEventListener("click", function () { abreLeitor(manual); });
+    var baixar = el("a", { "class": "botao botao--contorno-escuro", href: manual.urls.baixar, text: "Baixar", "data-baixar": "" });
+    baixar.setAttribute("download", manual.urls.nome);
+    baixar.setAttribute("aria-label", "Baixar o manual (PDF)");
+    baixar.insertBefore(iconeBaixar(), baixar.firstChild);
+    var acoes = $("manual-acoes");
+    acoes.textContent = "";
+    acoes.appendChild(ler);
+    acoes.appendChild(baixar);
+    $("manual-nome").textContent = manual.titulo;
+    secao.hidden = false;
+  }
+
+  function mostra(dados) {
+    var itens = dados.itens, manual = dados.manual;
+    desenhaManual(manual);
+    var rota = rotaPedida();
+    if (rota === "manual" || (rota && /^\d+$/.test(rota) && parseInt(rota, 10) === 0)) {
+      if (manual) abreLeitor(manual);
+      rota = null;
+    }
     if (!itens.length) {
       $("recentes").hidden = true;
       $("todas").hidden = true;
-      desenhaAviso("A primeira meditação chega em breve", "Assim que for publicada, ela aparece aqui para ler e baixar.");
+      desenhaAviso("A primeira meditação chega em breve", manual
+        ? "Enquanto isso, leia o manual logo abaixo para entender como fazer as meditações."
+        : "Assim que for publicada, ela aparece aqui para ler e baixar.");
       return;
     }
     var maisRecente = itens.reduce(function (a, b) {
@@ -341,7 +403,6 @@
     desenhaDestaque(maisRecente);
     desenhaRecentes(recentes);
     desenhaGaleria(itens);
-    var rota = rotaPedida();
     if (rota) {
       var pedido = rota === "hoje" ? maisRecente : itens.filter(function (i) { return i.numero === parseInt(rota, 10); })[0];
       if (pedido) abreLeitor(pedido);
@@ -351,6 +412,7 @@
 
   function falha(motivo) {
     if (window.console) console.warn("[LIRA]", motivo);
+    $("manual").hidden = true;
     $("recentes").hidden = true;
     $("todas").hidden = true;
     var acao = cfg.pasta ? el("a", { "class": "botao botao--preto", href: cfg.pasta, text: "Abrir a pasta das meditações" }) : null;

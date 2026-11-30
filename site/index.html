@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://use.typekit.net" crossorigin>
 <link rel="stylesheet" href="https://use.typekit.net/axg7oyu.css">
 <link rel="preload" href="assets/fonts/metropolis-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/lira.css?v=6">
+<link rel="stylesheet" href="assets/css/lira.css?v=7">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -47,6 +47,19 @@
       </div>
     </div>
     <div class="textura" aria-hidden="true"></div>
+  </section>
+
+  <section class="manual" id="manual" aria-labelledby="manual-titulo" hidden>
+    <div class="wrap">
+      <div class="manual__caixa">
+        <div class="manual__texto">
+          <h2 class="manual__titulo" id="manual-titulo">Entenda como fazer as meditações</h2>
+          <p>Antes de começar, leia o manual: ele explica como usar a LIRA e como fazer cada meditação.</p>
+          <p class="manual__nome" id="manual-nome"></p>
+        </div>
+        <div class="manual__acoes" id="manual-acoes"></div>
+      </div>
+    </div>
   </section>
 
   <section class="lista" id="recentes" aria-labelledby="recentes-titulo" hidden>
@@ -102,7 +115,7 @@
     <p class="leitor__titulo" id="leitor-titulo"></p>
     <div class="leitor__acoes">
       <button class="leitor__botao" id="leitor-copiar" type="button">Copiar link</button>
-      <a class="leitor__botao" id="leitor-baixar" href="#">Baixar</a>
+      <a class="leitor__botao" id="leitor-baixar" href="#" data-baixar>Baixar</a>
       <a class="leitor__botao leitor__botao--aba" id="leitor-aba" href="#" target="_blank" rel="noopener">Abrir em nova aba</a>
       <button class="leitor__botao leitor__botao--fechar" id="leitor-fechar" type="button">Fechar</button>
     </div>
@@ -110,7 +123,12 @@
   <div class="leitor__paginas" id="leitor-paginas" aria-live="polite"></div>
 </dialog>
 
-<script src="assets/js/config.js?v=6"></script>
-<script src="assets/js/lira.js?v=6"></script>
+<div class="aviso" id="aviso" role="status" hidden>
+  <p class="aviso__texto" id="aviso-texto"></p>
+  <button class="aviso__fechar" id="aviso-fechar" type="button">Entendi</button>
+</div>
+
+<script src="assets/js/config.js?v=7"></script>
+<script src="assets/js/lira.js?v=7"></script>
 </body>
 </html>
