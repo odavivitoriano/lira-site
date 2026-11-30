@@ -116,24 +116,41 @@
   function desenhaDestaque(item) {
     var box = $("destaque");
     box.textContent = "";
-    var meta = el("p", { "class": "destaque__meta" }, [
+    box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: item.titulo }));
+    box.appendChild(el("p", { "class": "destaque__meta" }, [
+      el("span", { text: "Meditação " + dois(item.numero) }),
       item.salmo && !item.semTitulo ? el("span", { text: item.salmo }) : null,
       el("span", { text: "Publicada em " + dataLonga(item.criado) })
-    ]);
-    box.appendChild(el("p", { "class": "rotulo", text: "Meditação mais recente" }));
-    box.appendChild(el("p", { "class": "destaque__numero", text: "Meditação " + dois(item.numero) }));
-    box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: item.titulo }));
-    box.appendChild(meta);
+    ]));
+    var baixar = linkBaixar(item, "botao botao--preto", "Baixar PDF");
+    baixar.insertBefore(iconeBaixar(), baixar.firstChild);
     box.appendChild(el("div", { "class": "acoes" }, [
       botaoLer(item, "botao botao--preto", "Ler agora"),
-      linkBaixar(item, "botao botao--contorno", "Baixar PDF")
+      baixar
     ]));
   }
 
-  function desenhaAviso(rotulo, titulo, texto, acao) {
+  function iconeBaixar() {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "botao__icone");
+    var p = document.createElementNS(ns, "path");
+    p.setAttribute("d", "M10 3v10M5.5 8.5 10 13l4.5-4.5M4 17h12");
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", "currentColor");
+    p.setAttribute("stroke-width", "2");
+    p.setAttribute("stroke-linecap", "square");
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function desenhaAviso(titulo, texto, acao) {
     var box = $("destaque");
     box.textContent = "";
-    box.appendChild(el("p", { "class": "rotulo", text: rotulo }));
     box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: titulo }));
     if (texto) box.appendChild(el("p", { "class": "destaque__aviso", text: texto }));
     if (acao) box.appendChild(el("div", { "class": "acoes" }, [acao]));
@@ -149,9 +166,9 @@
       var li = el("li", { "class": "item" }, [
         el("span", { "class": "item__num", "aria-hidden": "true", text: dois(item.numero) }),
         el("div", { "class": "item__info" }, [
-          item.salmo && !item.semTitulo ? el("p", { "class": "rotulo", text: item.salmo }) : null,
           el("h3", { "class": "item__titulo" }, [el("span", { "class": "sr", text: "Meditação " + dois(item.numero) + ": " }), document.createTextNode(item.titulo)]),
           el("p", { "class": "item__meta" }, [
+            item.salmo && !item.semTitulo ? el("span", { "class": "item__salmo", text: item.salmo }) : null,
             el("span", { "class": "item__data", text: dataCurta(item.criado) }),
             novo ? el("span", { "class": "item__novo", text: "Nova" }) : null
           ])
@@ -167,22 +184,24 @@
   }
 
   // Galeria de capas com todas as meditações, em ordem numérica
-  var CORES = ["laranja", "preto", "branco"];
   function desenhaGaleria(itens) {
     var grade = $("galeria");
     grade.textContent = "";
     itens.forEach(function (item) {
-      var cor = CORES[(item.numero - 1) % CORES.length];
+      // Ordem no código = ordem lida pelo leitor de tela ("Ler a meditação 01, Salmo 13, título");
+      // a ordem visual (salmo no alto) vem do CSS.
       var capa = el("button", { type: "button", "class": "capa__botao" }, [
+        el("span", { "class": "sr", text: "Ler a meditação " }),
+        el("span", { "class": "capa__num", text: dois(item.numero) }),
+        el("span", { "class": "sr", text: ", " }),
         el("span", { "class": "capa__rotulo", text: item.salmo && !item.semTitulo ? item.salmo : "Meditação" }),
-        el("span", { "class": "capa__num", "aria-hidden": "true", text: dois(item.numero) }),
+        el("span", { "class": "sr", text: ", " }),
         el("span", { "class": "capa__base" }, [
           el("span", { "class": "capa__titulo", text: item.titulo })
         ])
       ]);
-      capa.setAttribute("aria-label", "Ler a meditação " + dois(item.numero) + ": " + item.titulo + (item.salmo && !item.semTitulo ? ", " + item.salmo : ""));
       capa.addEventListener("click", function () { abreLeitor(item); });
-      grade.appendChild(el("li", { "class": "capa capa--" + cor, id: "meditacao-" + dois(item.numero) }, [
+      grade.appendChild(el("li", { "class": "capa", id: "meditacao-" + dois(item.numero) }, [
         capa,
         el("div", { "class": "capa__acoes" }, [
           el("span", { "class": "capa__data", text: dataCurta(item.criado) }),
@@ -198,7 +217,7 @@
     if (!itens.length) {
       $("recentes").hidden = true;
       $("todas").hidden = true;
-      desenhaAviso("Matéria preparatória do PACI27", "A primeira meditação chega em breve", "Assim que for publicada, ela aparece aqui para ler e baixar.");
+      desenhaAviso("A primeira meditação chega em breve", "Assim que for publicada, ela aparece aqui para ler e baixar.");
       return;
     }
     var maisRecente = itens.reduce(function (a, b) {
@@ -221,7 +240,7 @@
     $("recentes").hidden = true;
     $("todas").hidden = true;
     var acao = cfg.pasta ? el("a", { "class": "botao botao--preto", href: cfg.pasta, text: "Abrir a pasta das meditações" }) : null;
-    desenhaAviso("Matéria preparatória do PACI27", "Não conseguimos carregar as meditações agora", "Tente de novo em alguns minutos. Enquanto isso, os PDFs estão na pasta abaixo.", acao);
+    desenhaAviso("Não conseguimos carregar as meditações agora", "Tente de novo em alguns minutos. Enquanto isso, os PDFs estão na pasta abaixo.", acao);
   }
 
   // ---------- carregamento ----------
