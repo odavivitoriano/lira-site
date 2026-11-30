@@ -244,7 +244,13 @@ a { color: inherit; }
 }
 .leitor__botao:hover, .leitor__botao--fechar { background: var(--branco); color: var(--preto); }
 .leitor__botao--fechar:hover { background: transparent; color: var(--branco); }
-.leitor__area { position: relative; flex: 1; background: var(--branco); }
-.leitor__aviso { position: absolute; top: 32px; left: 0; right: 0; text-align: center; padding: 0 var(--margem); color: var(--preto); font-size: 16px; }
-.leitor__pdf { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+.leitor__paginas { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--preto); padding: 0 0 32px; }
+.leitor__lista { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 900px; margin: 0 auto; padding: 0 12px; }
+.leitor__pagina { width: 100%; background: var(--branco); }
+.leitor__pagina canvas { display: block; width: 100%; height: 100%; }
+.leitor__estado { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px var(--margem); text-align: center; font-weight: 700; font-size: 19px; color: var(--branco); }
+.leitor__alternativas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.leitor__alternativas .botao--preto { background: var(--branco); color: var(--preto); border-color: var(--branco); }
+.botao--contorno-branco { background: transparent; color: var(--branco); border-color: var(--branco); }
+@media (max-width: 520px) { .leitor__lista { padding: 0 6px; gap: 8px; } .leitor__titulo { font-size: 20px; } }
 @media (max-width: 520px) { .leitor__botao--aba { display: none; } }

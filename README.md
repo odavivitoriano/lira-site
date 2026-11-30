@@ -37,6 +37,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 |---|---|
 | `site/` | O site em si (HTML, CSS, JS, imagens, fontes). É o que vai para a Locaweb. |
 | `site/assets/js/config.js` | Endereço do Apps Script e link da pasta do Drive. |
+| `site/pdf.php` | Entrega os PDFs pelo próprio site (com cópia em `site/cache/`), para o leitor abrir dentro da página no celular. Só serve arquivos da pasta da LIRA ou da demonstração. |
 | `apps-script/Code.gs` | Código do Apps Script (fica guardado aqui só como referência). |
 | `.github/workflows/deploy.yml` | Envio automático por FTP para a Locaweb. |
 
@@ -49,7 +50,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 
 No leitor, o botão **Copiar link** copia o link da meditação aberta.
 
-Demonstração com os devocionais Tesseract de dezembro de 2025: `pacificadores.org/paci27-lira/?demo` (lista fixa em `site/assets/js/demo.js`).
+Demonstração com os devocionais Tesseract de dezembro de 2025: `pacificadores.org/paci27-lira/?demo` (lista fixa em `site/assets/data/demo.json`).
 
 ## Configuração (uma vez só)
 

@@ -26,12 +26,15 @@
   function dataLonga(d) { return d.getDate() + " de " + MESES[d.getMonth()]; }
   function dataCurta(d) { return d.getDate() + " " + MESES_CURTOS[d.getMonth()]; }
 
-  function urls(id) {
+  // Os PDFs passam pelo pdf.php, no próprio domínio: assim o leitor abre dentro da página
+  // em qualquer aparelho. O Google Drive fica só como alternativa se algo falhar.
+  function urls(id, numero) {
     var e = encodeURIComponent(id);
+    var pdf = BASE + "pdf.php?id=" + e;
     return {
-      ler: "https://drive.google.com/file/d/" + e + "/preview",
-      abrir: "https://drive.google.com/file/d/" + e + "/view",
-      baixar: "https://drive.google.com/uc?export=download&id=" + e
+      pdf: pdf,
+      baixar: pdf + "&baixar=1&nome=LIRA-meditacao-" + dois(numero) + ".pdf",
+      drive: "https://drive.google.com/file/d/" + e + "/view"
     };
   }
 
@@ -67,8 +70,7 @@
         salmo: info.salmo,
         titulo: info.titulo || info.salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
         semTitulo: !info.titulo,
-        criado: new Date(a.criado),
-        urls: urls(a.id)
+        criado: new Date(a.criado)
       };
     });
     // Sem número no nome? Numera pela ordem de publicação, depois do maior número usado.
@@ -76,6 +78,7 @@
     itens.filter(function (i) { return !i.numero; })
       .sort(function (a, b) { return a.criado - b.criado; })
       .forEach(function (i) { i.numero = ++maior; });
+    itens.forEach(function (i) { i.urls = urls(i.id, i.numero); });
     itens.sort(function (a, b) { return (a.numero - b.numero) || (a.criado - b.criado); });
     return itens;
   }
@@ -95,28 +98,99 @@
   function mudaEndereco(url) { try { history.replaceState(null, "", url); } catch (e) {} }
 
   // ---------- leitor ----------
-  var leitor = $("leitor"), quadro = $("leitor-pdf"), ultimoFoco = null, itemAberto = null;
-  // No celular e nos navegadores de dentro de apps (WhatsApp, Instagram), o PDF do Drive
-  // embutido na página costuma não abrir (pede login ou fica em branco). Lá, abrimos o
-  // próprio visualizador do Google Drive, que funciona sem conta.
-  var MOVEL = window.matchMedia && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
-  function abreLeitor(item, automatico) {
-    if (MOVEL || !leitor.showModal) {
-      if (automatico) location.replace(item.urls.abrir);
-      else window.open(item.urls.abrir, "_blank", "noopener");
-      return;
+  // O PDF é desenhado na página com o PDF.js (pasta assets/pdfjs), página por página,
+  // conforme a pessoa rola. Funciona igual no celular, no computador e no navegador do WhatsApp.
+  var leitor = $("leitor"), paginas = $("leitor-paginas"), ultimoFoco = null, itemAberto = null;
+  var pdfjs = null, docAberto = null, observador = null, leitura = 0;
+
+  function carregaPdfjs() {
+    if (pdfjs) return Promise.resolve(pdfjs);
+    return import(BASE + "assets/pdfjs/pdf.min.js").then(function (m) {
+      m.GlobalWorkerOptions.workerSrc = BASE + "assets/pdfjs/pdf.worker.min.js";
+      pdfjs = m;
+      return m;
+    });
+  }
+
+  function estado(texto, comAlternativas) {
+    paginas.textContent = "";
+    var box = el("div", { "class": "leitor__estado" }, [el("p", { text: texto })]);
+    if (comAlternativas && itemAberto) {
+      box.appendChild(el("div", { "class": "leitor__alternativas" }, [
+        el("a", { "class": "botao botao--preto", href: itemAberto.urls.drive, target: "_blank", rel: "noopener", text: "Abrir no Google Drive" }),
+        el("a", { "class": "botao botao--contorno-branco", href: itemAberto.urls.baixar, text: "Baixar PDF" })
+      ]));
     }
+    paginas.appendChild(box);
+  }
+
+  function desenhaPagina(caixa) {
+    if (caixa.dataset.feita || !docAberto) return;
+    caixa.dataset.feita = "1";
+    var minhaLeitura = leitura;
+    docAberto.getPage(+caixa.dataset.pagina).then(function (pagina) {
+      if (minhaLeitura !== leitura) return;
+      var largura = caixa.clientWidth || paginas.clientWidth;
+      var base = pagina.getViewport({ scale: 1 });
+      var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      var vp = pagina.getViewport({ scale: (largura / base.width) * dpr });
+      var tela = document.createElement("canvas");
+      tela.width = Math.floor(vp.width);
+      tela.height = Math.floor(vp.height);
+      tela.setAttribute("aria-hidden", "true");
+      caixa.appendChild(tela);
+      return pagina.render({ canvasContext: tela.getContext("2d"), viewport: vp }).promise;
+    }).catch(function () { caixa.dataset.feita = ""; });
+  }
+
+  function abrePdf(item) {
+    var minhaLeitura = ++leitura;
+    estado("Abrindo a meditação…");
+    carregaPdfjs()
+      .then(function (lib) {
+        return lib.getDocument({ url: item.urls.pdf, isEvalSupported: false }).promise;
+      })
+      .then(function (doc) {
+        if (minhaLeitura !== leitura) { doc.destroy(); return; }
+        docAberto = doc;
+        paginas.textContent = "";
+        return doc.getPage(1).then(function (p1) {
+          var proporcao = p1.getViewport({ scale: 1 });
+          var lista = el("div", { "class": "leitor__lista" });
+          for (var n = 1; n <= doc.numPages; n++) {
+            var caixa = el("div", { "class": "leitor__pagina", "data-pagina": String(n) });
+            caixa.style.aspectRatio = proporcao.width + " / " + proporcao.height;
+            lista.appendChild(caixa);
+          }
+          paginas.appendChild(lista);
+          paginas.scrollTop = 0;
+          if (observador) observador.disconnect();
+          observador = new IntersectionObserver(function (vistos) {
+            vistos.forEach(function (v) { if (v.isIntersecting) desenhaPagina(v.target); });
+          }, { root: paginas, rootMargin: "800px 0px" });
+          Array.prototype.forEach.call(lista.children, function (c) { observador.observe(c); });
+        });
+      })
+      .catch(function (e) {
+        if (minhaLeitura !== leitura) return;
+        if (window.console) console.warn("[LIRA] leitor:", e);
+        estado("Não deu para abrir a meditação aqui agora.", true);
+      });
+  }
+
+  function abreLeitor(item) {
+    if (!leitor.showModal) { location.href = item.urls.pdf; return; }
     ultimoFoco = document.activeElement;
     itemAberto = item;
     mudaEndereco(linkDe(item));
     $("leitor-copiar").textContent = "Copiar link";
     $("leitor-titulo").textContent = "Meditação " + dois(item.numero) + (item.salmo ? " · " + item.salmo : "");
     $("leitor-baixar").href = item.urls.baixar;
-    $("leitor-aba").href = item.urls.abrir;
-    quadro.src = item.urls.ler;
-    leitor.showModal();
+    $("leitor-aba").href = item.urls.pdf;
+    if (!leitor.open) leitor.showModal();
     document.body.style.overflow = "hidden";
     $("leitor-fechar").focus();
+    abrePdf(item);
   }
   function fechaLeitor() { if (leitor.open) leitor.close(); }
   $("leitor-copiar").addEventListener("click", function () {
@@ -128,8 +202,11 @@
   });
   leitor.addEventListener("close", function () {
     itemAberto = null;
+    leitura++;
+    if (observador) { observador.disconnect(); observador = null; }
+    if (docAberto) { docAberto.destroy(); docAberto = null; }
+    paginas.textContent = "";
     mudaEndereco(BASE + (DEMO ? "?demo" : ""));
-    quadro.src = "about:blank";
     document.body.style.overflow = "";
     if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
   });
@@ -267,7 +344,7 @@
     var rota = rotaPedida();
     if (rota) {
       var pedido = rota === "hoje" ? maisRecente : itens.filter(function (i) { return i.numero === parseInt(rota, 10); })[0];
-      if (pedido) abreLeitor(pedido, true);
+      if (pedido) abreLeitor(pedido);
       else { mudaEndereco(BASE + (DEMO ? "?demo" : "")); $("todas").scrollIntoView(); }
     }
   }
@@ -282,12 +359,9 @@
 
   // ---------- carregamento ----------
   function carregaDemo() {
-    return new Promise(function (ok, erro) {
-      var s = document.createElement("script");
-      s.src = "assets/js/demo.js";
-      s.onload = function () { ok(window.LIRA_DEMO); };
-      s.onerror = function () { erro(new Error("demo.js não encontrado")); };
-      document.head.appendChild(s);
+    return fetch(BASE + "assets/data/demo.json").then(function (r) {
+      if (!r.ok) throw new Error("demo.json: HTTP " + r.status);
+      return r.json();
     });
   }
 
