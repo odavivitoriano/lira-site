@@ -1,0 +1,39 @@
+name: Publicar na Locaweb
+
+# Envia a pasta site/ para pacificadores.org/paci27-lira/ sempre que algo muda nela.
+# Só os arquivos alterados são enviados, e nada fora da pasta paci27-lira é tocado.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-locaweb
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      FTP_CONFIGURADO: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+    steps:
+      - name: Avisar se o FTP ainda não foi configurado
+        if: env.FTP_CONFIGURADO != 'true'
+        run: echo "::notice::Configure FTP_SERVER, FTP_USERNAME e FTP_PASSWORD em Settings > Secrets and variables > Actions para publicar."
+
+      - uses: actions/checkout@v4
+        if: env.FTP_CONFIGURADO == 'true'
+
+      - name: Enviar por FTP
+        if: env.FTP_CONFIGURADO == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          local-dir: ./site/
+          server-dir: ${{ vars.FTP_DIR || '/public_html/paci27-lira/' }}

@@ -1,0 +1,226 @@
+/* LIRA · lista as meditações a partir da pasta do Google Drive (via Apps Script).
+   Nome esperado de cada arquivo: "01 - Salmo 42 - Título da meditação.pdf".
+   Número e salmo são opcionais; o que sobrar vira o título. */
+(function () {
+  "use strict";
+
+  var cfg = window.LIRA_CONFIG || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var MESES_CURTOS = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
+  var DIAS_NOVO = 2; // selo "Nova" nas meditações publicadas há menos de 2 dias
+
+  // ---------- utilidades ----------
+  function el(tag, attrs, filhos) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === "class") n.className = attrs[k];
+      else if (k === "text") n.textContent = attrs[k];
+      else if (k.indexOf("data-") === 0 || k.indexOf("aria-") === 0) n.setAttribute(k, attrs[k]);
+      else n[k] = attrs[k];
+    }
+    (filhos || []).forEach(function (f) { if (f) n.appendChild(f); });
+    return n;
+  }
+  function dois(n) { return n < 10 ? "0" + n : String(n); }
+  function dataLonga(d) { return d.getDate() + " de " + MESES[d.getMonth()]; }
+  function dataCurta(d) { return d.getDate() + " " + MESES_CURTOS[d.getMonth()]; }
+
+  function urls(id) {
+    var e = encodeURIComponent(id);
+    return {
+      ler: "https://drive.google.com/file/d/" + e + "/preview",
+      abrir: "https://drive.google.com/file/d/" + e + "/view",
+      baixar: "https://drive.google.com/uc?export=download&id=" + e
+    };
+  }
+
+  // ---------- leitura do nome do arquivo ----------
+  function normalizaSalmo(t) {
+    var m = t.match(/^(salmos?|sl)\.?\s*(\d.*)$/i);
+    if (!m) return null;
+    var plural = /^salmos$/i.test(m[1]) || /\d\s*(e|,|-|–|a)\s*\d/i.test(m[2]);
+    return (plural ? "Salmos " : "Salmo ") + m[2].trim();
+  }
+
+  function leNome(nome) {
+    var base = String(nome || "").replace(/\.pdf$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+    var numero = null, salmo = null, resto = [];
+    var m = base.match(/^(\d{1,3})(?:\s*[-–—.)]\s*|\s+)(.*)$/);
+    if (m) { numero = parseInt(m[1], 10); base = m[2]; }
+    else if (/^\d{1,3}$/.test(base)) { numero = parseInt(base, 10); base = ""; }
+    base.split(/\s+[-–—]\s+/).forEach(function (p) {
+      p = p.trim();
+      if (!p) return;
+      var s = !salmo && normalizaSalmo(p);
+      if (s) salmo = s; else resto.push(p);
+    });
+    return { numero: numero, salmo: salmo, titulo: resto.join(" — ") };
+  }
+
+  function prepara(arquivos) {
+    var itens = arquivos.map(function (a) {
+      var info = leNome(a.nome);
+      return {
+        id: a.id,
+        numero: info.numero,
+        salmo: info.salmo,
+        titulo: info.titulo || info.salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
+        semTitulo: !info.titulo,
+        criado: new Date(a.criado),
+        urls: urls(a.id)
+      };
+    });
+    // Sem número no nome? Numera pela ordem de publicação, depois do maior número usado.
+    var maior = itens.reduce(function (m, i) { return i.numero ? Math.max(m, i.numero) : m; }, 0);
+    itens.filter(function (i) { return !i.numero; })
+      .sort(function (a, b) { return a.criado - b.criado; })
+      .forEach(function (i) { i.numero = ++maior; });
+    itens.sort(function (a, b) { return (a.numero - b.numero) || (a.criado - b.criado); });
+    return itens;
+  }
+
+  // ---------- leitor ----------
+  var leitor = $("leitor"), quadro = $("leitor-pdf"), ultimoFoco = null;
+  function abreLeitor(item) {
+    ultimoFoco = document.activeElement;
+    $("leitor-titulo").textContent = "Meditação " + dois(item.numero) + (item.salmo ? " · " + item.salmo : "");
+    $("leitor-baixar").href = item.urls.baixar;
+    $("leitor-aba").href = item.urls.abrir;
+    quadro.src = item.urls.ler;
+    if (leitor.showModal) leitor.showModal(); else { window.open(item.urls.abrir, "_blank", "noopener"); return; }
+    document.body.style.overflow = "hidden";
+    $("leitor-fechar").focus();
+  }
+  function fechaLeitor() { if (leitor.open) leitor.close(); }
+  leitor.addEventListener("close", function () {
+    quadro.src = "about:blank";
+    document.body.style.overflow = "";
+    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
+  });
+  $("leitor-fechar").addEventListener("click", fechaLeitor);
+
+  function botaoLer(item, classe, texto) {
+    var b = el("button", { type: "button", "class": classe, text: texto });
+    b.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo);
+    b.addEventListener("click", function () { abreLeitor(item); });
+    return b;
+  }
+  function linkBaixar(item, classe, texto) {
+    var a = el("a", { "class": classe, href: item.urls.baixar, text: texto });
+    a.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo + " (PDF)");
+    return a;
+  }
+
+  // ---------- desenho da página ----------
+  function desenhaDestaque(item) {
+    var box = $("destaque");
+    box.textContent = "";
+    var meta = el("p", { "class": "destaque__meta" }, [
+      item.salmo && !item.semTitulo ? el("span", { text: item.salmo }) : null,
+      el("span", { text: "Publicada em " + dataLonga(item.criado) })
+    ]);
+    box.appendChild(el("p", { "class": "rotulo", text: "Meditação mais recente" }));
+    box.appendChild(el("p", { "class": "destaque__numero", text: "Meditação " + dois(item.numero) }));
+    box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: item.titulo }));
+    box.appendChild(meta);
+    box.appendChild(el("div", { "class": "acoes" }, [
+      botaoLer(item, "botao botao--preto", "Ler agora"),
+      linkBaixar(item, "botao botao--contorno", "Baixar PDF")
+    ]));
+  }
+
+  function desenhaAviso(rotulo, titulo, texto, acao) {
+    var box = $("destaque");
+    box.textContent = "";
+    box.appendChild(el("p", { "class": "rotulo", text: rotulo }));
+    box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: titulo }));
+    if (texto) box.appendChild(el("p", { "class": "destaque__aviso", text: texto }));
+    if (acao) box.appendChild(el("div", { "class": "acoes" }, [acao]));
+  }
+
+  function desenhaLista(itens, maisRecente) {
+    var lista = $("lista");
+    lista.textContent = "";
+    var agora = Date.now();
+    itens.forEach(function (item) {
+      var novo = item === maisRecente && (agora - item.criado) < DIAS_NOVO * 864e5;
+      var li = el("li", { "class": "item", id: "meditacao-" + dois(item.numero) }, [
+        el("span", { "class": "item__num", "aria-hidden": "true", text: dois(item.numero) }),
+        el("div", { "class": "item__info" }, [
+          item.salmo && !item.semTitulo ? el("p", { "class": "rotulo", text: item.salmo }) : null,
+          el("h3", { "class": "item__titulo" }, [el("span", { "class": "sr", text: "Meditação " + dois(item.numero) + ": " }), document.createTextNode(item.titulo)]),
+          el("p", { "class": "item__meta" }, [
+            el("span", { "class": "item__data", text: dataCurta(item.criado) }),
+            novo ? el("span", { "class": "item__novo", text: "Nova" }) : null
+          ])
+        ]),
+        el("div", { "class": "item__acoes" }, [
+          botaoLer(item, "link", "Ler"),
+          linkBaixar(item, "link", "Baixar")
+        ])
+      ]);
+      lista.appendChild(li);
+    });
+    $("lista-conta").textContent = itens.length === 1 ? "1 publicada" : itens.length + " publicadas";
+    $("todas").hidden = false;
+  }
+
+  function mostra(itens) {
+    if (!itens.length) {
+      $("todas").hidden = true;
+      desenhaAviso("Matéria preparatória do PACI27", "A primeira meditação chega em breve", "Assim que for publicada, ela aparece aqui para ler e baixar.");
+      return;
+    }
+    var maisRecente = itens.reduce(function (a, b) {
+      return (b.numero > a.numero || (b.numero === a.numero && b.criado > a.criado)) ? b : a;
+    });
+    desenhaDestaque(maisRecente);
+    desenhaLista(itens, maisRecente);
+    if (location.hash && /^#meditacao-\d+$/.test(location.hash)) {
+      var alvo = document.querySelector(location.hash);
+      if (alvo) alvo.scrollIntoView();
+    }
+  }
+
+  function falha(motivo) {
+    if (window.console) console.warn("[LIRA]", motivo);
+    $("todas").hidden = true;
+    var acao = cfg.pasta ? el("a", { "class": "botao botao--preto", href: cfg.pasta, text: "Abrir a pasta das meditações" }) : null;
+    desenhaAviso("Matéria preparatória do PACI27", "Não conseguimos carregar as meditações agora", "Tente de novo em alguns minutos. Enquanto isso, os PDFs estão na pasta abaixo.", acao);
+  }
+
+  // ---------- carregamento ----------
+  function carregaDemo() {
+    return new Promise(function (ok, erro) {
+      var s = document.createElement("script");
+      s.src = "assets/js/demo.js";
+      s.onload = function () { ok(window.LIRA_DEMO); };
+      s.onerror = function () { erro(new Error("demo.js não encontrado")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function carregaDados() {
+    if (/[?&]demo\b/.test(location.search)) return carregaDemo();
+    if (!cfg.endpoint) return Promise.reject(new Error("endpoint não configurado em assets/js/config.js"));
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var tempo = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+    return fetch(cfg.endpoint, { signal: ctrl ? ctrl.signal : undefined, redirect: "follow" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .finally(function () { clearTimeout(tempo); });
+  }
+
+  $("destaque").setAttribute("aria-busy", "true");
+
+  carregaDados()
+    .then(function (dados) {
+      if (!dados || dados.ok === false) throw new Error((dados && dados.erro) || "resposta inválida");
+      mostra(prepara(dados.arquivos || []));
+    })
+    .catch(function (e) { falha(e && e.message ? e.message : e); })
+    .finally(function () { $("destaque").removeAttribute("aria-busy"); });
+
+  // exposto só para testes
+  window.__lira = { leNome: leNome };
+})();
