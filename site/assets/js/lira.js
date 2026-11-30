@@ -8,7 +8,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   var MESES_CURTOS = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
-  var DIAS_NOVO = 2; // selo "Nova" nas meditações publicadas há menos de 2 dias
+  var DIAS_NOVO = 1; // selo "Nova" nas meditações publicadas nas últimas 24 horas
 
   // ---------- utilidades ----------
   function el(tag, attrs, filhos) {
@@ -139,13 +139,14 @@
     if (acao) box.appendChild(el("div", { "class": "acoes" }, [acao]));
   }
 
-  function desenhaLista(itens, maisRecente) {
-    var lista = $("lista");
+  // As três publicadas logo antes da que está em destaque, da mais nova para a mais antiga
+  function desenhaRecentes(itens) {
+    var lista = $("recentes-lista");
     lista.textContent = "";
     var agora = Date.now();
     itens.forEach(function (item) {
-      var novo = item === maisRecente && (agora - item.criado) < DIAS_NOVO * 864e5;
-      var li = el("li", { "class": "item", id: "meditacao-" + dois(item.numero) }, [
+      var novo = (agora - item.criado) < DIAS_NOVO * 864e5;
+      var li = el("li", { "class": "item" }, [
         el("span", { "class": "item__num", "aria-hidden": "true", text: dois(item.numero) }),
         el("div", { "class": "item__info" }, [
           item.salmo && !item.semTitulo ? el("p", { "class": "rotulo", text: item.salmo }) : null,
@@ -162,12 +163,40 @@
       ]);
       lista.appendChild(li);
     });
-    $("lista-conta").textContent = itens.length === 1 ? "1 publicada" : itens.length + " publicadas";
-    $("todas").hidden = false;
+    $("recentes").hidden = !itens.length;
+  }
+
+  // Galeria de capas com todas as meditações, em ordem numérica
+  var CORES = ["laranja", "preto", "branco"];
+  function desenhaGaleria(itens) {
+    var grade = $("galeria");
+    grade.textContent = "";
+    itens.forEach(function (item) {
+      var cor = CORES[(item.numero - 1) % CORES.length];
+      var capa = el("button", { type: "button", "class": "capa__botao" }, [
+        el("span", { "class": "capa__rotulo", text: item.salmo && !item.semTitulo ? item.salmo : "Meditação" }),
+        el("span", { "class": "capa__num", "aria-hidden": "true", text: dois(item.numero) }),
+        el("span", { "class": "capa__base" }, [
+          el("span", { "class": "capa__titulo", text: item.titulo })
+        ])
+      ]);
+      capa.setAttribute("aria-label", "Ler a meditação " + dois(item.numero) + ": " + item.titulo + (item.salmo && !item.semTitulo ? ", " + item.salmo : ""));
+      capa.addEventListener("click", function () { abreLeitor(item); });
+      grade.appendChild(el("li", { "class": "capa capa--" + cor, id: "meditacao-" + dois(item.numero) }, [
+        capa,
+        el("div", { "class": "capa__acoes" }, [
+          el("span", { "class": "capa__data", text: dataCurta(item.criado) }),
+          linkBaixar(item, "link", "Baixar")
+        ])
+      ]));
+    });
+    $("galeria-conta").textContent = itens.length === 1 ? "1 publicada" : itens.length + " publicadas";
+    $("todas").hidden = itens.length < 2;
   }
 
   function mostra(itens) {
     if (!itens.length) {
+      $("recentes").hidden = true;
       $("todas").hidden = true;
       desenhaAviso("Matéria preparatória do PACI27", "A primeira meditação chega em breve", "Assim que for publicada, ela aparece aqui para ler e baixar.");
       return;
@@ -175,8 +204,12 @@
     var maisRecente = itens.reduce(function (a, b) {
       return (b.numero > a.numero || (b.numero === a.numero && b.criado > a.criado)) ? b : a;
     });
+    var recentes = itens.filter(function (i) { return i !== maisRecente; })
+      .sort(function (a, b) { return (b.criado - a.criado) || (b.numero - a.numero); })
+      .slice(0, 3);
     desenhaDestaque(maisRecente);
-    desenhaLista(itens, maisRecente);
+    desenhaRecentes(recentes);
+    desenhaGaleria(itens);
     if (location.hash && /^#meditacao-\d+$/.test(location.hash)) {
       var alvo = document.querySelector(location.hash);
       if (alvo) alvo.scrollIntoView();
@@ -185,6 +218,7 @@
 
   function falha(motivo) {
     if (window.console) console.warn("[LIRA]", motivo);
+    $("recentes").hidden = true;
     $("todas").hidden = true;
     var acao = cfg.pasta ? el("a", { "class": "botao botao--preto", href: cfg.pasta, text: "Abrir a pasta das meditações" }) : null;
     desenhaAviso("Matéria preparatória do PACI27", "Não conseguimos carregar as meditações agora", "Tente de novo em alguns minutos. Enquanto isso, os PDFs estão na pasta abaixo.", acao);
