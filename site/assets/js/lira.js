@@ -80,10 +80,27 @@
     return itens;
   }
 
+  // ---------- links próprios ----------
+  // /paci27-lira/hoje abre a mais recente; /paci27-lira/05 abre a meditação 05.
+  // (O .htaccess manda esses endereços para o index.html; ?m=hoje e ?m=05 funcionam também.)
+  var BASE = (document.querySelector("base") || {}).href || (location.origin + location.pathname.replace(/[^/]*$/, ""));
+  var DEMO = /[?&]demo\b/.test(location.search);
+  function rotaPedida() {
+    var m = location.search.match(/[?&]m=(hoje|\d{1,3})\b/);
+    if (m) return m[1];
+    var resto = location.href.split("?")[0].split("#")[0].slice(BASE.length).replace(/\/$/, "");
+    return /^(hoje|\d{1,3})$/.test(resto) ? resto : null;
+  }
+  function linkDe(item) { return BASE + dois(item.numero) + (DEMO ? "?demo" : ""); }
+  function mudaEndereco(url) { try { history.replaceState(null, "", url); } catch (e) {} }
+
   // ---------- leitor ----------
-  var leitor = $("leitor"), quadro = $("leitor-pdf"), ultimoFoco = null;
+  var leitor = $("leitor"), quadro = $("leitor-pdf"), ultimoFoco = null, itemAberto = null;
   function abreLeitor(item) {
     ultimoFoco = document.activeElement;
+    itemAberto = item;
+    mudaEndereco(linkDe(item));
+    $("leitor-copiar").textContent = "Copiar link";
     $("leitor-titulo").textContent = "Meditação " + dois(item.numero) + (item.salmo ? " · " + item.salmo : "");
     $("leitor-baixar").href = item.urls.baixar;
     $("leitor-aba").href = item.urls.abrir;
@@ -93,7 +110,16 @@
     $("leitor-fechar").focus();
   }
   function fechaLeitor() { if (leitor.open) leitor.close(); }
+  $("leitor-copiar").addEventListener("click", function () {
+    if (!itemAberto) return;
+    var url = linkDe(itemAberto), botao = this;
+    var feito = function () { botao.textContent = "Link copiado"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(feito, function () { window.prompt("Copie o link:", url); });
+    else window.prompt("Copie o link:", url);
+  });
   leitor.addEventListener("close", function () {
+    itemAberto = null;
+    mudaEndereco(BASE + (DEMO ? "?demo" : ""));
     quadro.src = "about:blank";
     document.body.style.overflow = "";
     if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
@@ -229,9 +255,11 @@
     desenhaDestaque(maisRecente);
     desenhaRecentes(recentes);
     desenhaGaleria(itens);
-    if (location.hash && /^#meditacao-\d+$/.test(location.hash)) {
-      var alvo = document.querySelector(location.hash);
-      if (alvo) alvo.scrollIntoView();
+    var rota = rotaPedida();
+    if (rota) {
+      var pedido = rota === "hoje" ? maisRecente : itens.filter(function (i) { return i.numero === parseInt(rota, 10); })[0];
+      if (pedido) abreLeitor(pedido);
+      else { mudaEndereco(BASE + (DEMO ? "?demo" : "")); $("todas").scrollIntoView(); }
     }
   }
 

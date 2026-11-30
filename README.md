@@ -40,7 +40,16 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 | `apps-script/Code.gs` | Código do Apps Script (fica guardado aqui só como referência). |
 | `.github/workflows/deploy.yml` | Envio automático por FTP para a Locaweb. |
 
-Prévia com dados de exemplo: abra o site com `?demo` no fim do endereço.
+## Links para mandar nos grupos
+
+| Link | Abre |
+|---|---|
+| `pacificadores.org/paci27-lira/hoje` | sempre a meditação mais recente, já no leitor |
+| `pacificadores.org/paci27-lira/05` | a meditação 05 (troque pelo número) |
+
+No leitor, o botão **Copiar link** copia o link da meditação aberta.
+
+Demonstração com os devocionais Tesseract de dezembro de 2025: `pacificadores.org/paci27-lira/?demo` (lista fixa em `site/assets/js/demo.js`).
 
 ## Configuração (uma vez só)
 

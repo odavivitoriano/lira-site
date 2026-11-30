@@ -1,0 +1,7 @@
+# Links curtos: /paci27-lira/hoje abre a meditação mais recente; /paci27-lira/05 abre a meditação 05.
+DirectoryIndex index.html
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /paci27-lira/
+  RewriteRule ^(hoje|[0-9]{1,3})/?$ index.html [L]
+</IfModule>
