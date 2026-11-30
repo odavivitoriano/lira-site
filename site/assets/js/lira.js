@@ -96,7 +96,16 @@
 
   // ---------- leitor ----------
   var leitor = $("leitor"), quadro = $("leitor-pdf"), ultimoFoco = null, itemAberto = null;
-  function abreLeitor(item) {
+  // No celular e nos navegadores de dentro de apps (WhatsApp, Instagram), o PDF do Drive
+  // embutido na página costuma não abrir (pede login ou fica em branco). Lá, abrimos o
+  // próprio visualizador do Google Drive, que funciona sem conta.
+  var MOVEL = window.matchMedia && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+  function abreLeitor(item, automatico) {
+    if (MOVEL || !leitor.showModal) {
+      if (automatico) location.replace(item.urls.abrir);
+      else window.open(item.urls.abrir, "_blank", "noopener");
+      return;
+    }
     ultimoFoco = document.activeElement;
     itemAberto = item;
     mudaEndereco(linkDe(item));
@@ -105,7 +114,7 @@
     $("leitor-baixar").href = item.urls.baixar;
     $("leitor-aba").href = item.urls.abrir;
     quadro.src = item.urls.ler;
-    if (leitor.showModal) leitor.showModal(); else { window.open(item.urls.abrir, "_blank", "noopener"); return; }
+    leitor.showModal();
     document.body.style.overflow = "hidden";
     $("leitor-fechar").focus();
   }
@@ -258,7 +267,7 @@
     var rota = rotaPedida();
     if (rota) {
       var pedido = rota === "hoje" ? maisRecente : itens.filter(function (i) { return i.numero === parseInt(rota, 10); })[0];
-      if (pedido) abreLeitor(pedido);
+      if (pedido) abreLeitor(pedido, true);
       else { mudaEndereco(BASE + (DEMO ? "?demo" : "")); $("todas").scrollIntoView(); }
     }
   }
