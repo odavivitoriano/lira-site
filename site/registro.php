@@ -13,8 +13,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Allow: POST'); http_respons
 $mesmoSite = true;
 if (!empty($_SERVER['HTTP_SEC_FETCH_SITE']) && $_SERVER['HTTP_SEC_FETCH_SITE'] !== 'same-origin') $mesmoSite = false;
 if (!empty($_SERVER['HTTP_ORIGIN'])) {
-    $host = parse_url((string) $_SERVER['HTTP_ORIGIN'], PHP_URL_HOST);
-    if (!$host || !isset($_SERVER['HTTP_HOST']) || strcasecmp($host, preg_replace('/:\d+$/', '', (string) $_SERVER['HTTP_HOST'])) !== 0) $mesmoSite = false;
+    $host = strtolower((string) parse_url((string) $_SERVER['HTTP_ORIGIN'], PHP_URL_HOST));
+    $aceitos = array('pacificadores.org', 'www.pacificadores.org');
+    foreach (array('HTTP_HOST', 'HTTP_X_FORWARDED_HOST', 'SERVER_NAME') as $k) {
+        if (!empty($_SERVER[$k])) $aceitos[] = strtolower(preg_replace('/:\d+$/', '', trim(explode(',', (string) $_SERVER[$k])[0])));
+    }
+    if (!in_array($host, $aceitos, true)) $mesmoSite = false;
 }
 $tamanho = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
 if (!$mesmoSite || $tamanho <= 0 || $tamanho > 2048) { http_response_code(204); exit; }
