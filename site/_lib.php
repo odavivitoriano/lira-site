@@ -30,9 +30,9 @@ function sai($codigo, $texto) {
  * Baixa $url (só HTTPS, só dos endereços do Google usados aqui) para o arquivo $destino,
  * parando se passar de $maxBytes. Devolve o código HTTP (0 se falhou).
  */
-function baixa_para($url, $destino, $tempo, $maxBytes) {
+function baixa_para($url, $destino, $tempo, $maxBytes, $hosts = '/(^|\.)google(usercontent)?\.com$/') {
     $host = parse_url($url, PHP_URL_HOST);
-    if (parse_url($url, PHP_URL_SCHEME) !== 'https' || !preg_match('/(^|\.)google(usercontent)?\.com$/', (string) $host)) return 0;
+    if (parse_url($url, PHP_URL_SCHEME) !== 'https' || !preg_match($hosts, (string) $host)) return 0;
     $f = @fopen($destino, 'wb');
     if (!$f) return 0;
     $codigo = 0;

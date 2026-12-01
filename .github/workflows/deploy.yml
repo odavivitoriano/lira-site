@@ -2,10 +2,14 @@ name: Publicar na Locaweb
 
 # 1. Lê o título e o salmo de dentro de cada PDF novo da pasta da LIRA (scripts/titulos.mjs)
 #    e grava site/assets/data/titulos.json.
-# 2. Envia a pasta site/ para pacificadores.org/paci27-lira/ (só o que mudou).
-# Roda a cada envio para o GitHub e a cada 10 minutos, para pegar PDFs novos.
-# Nas rodadas automáticas, só conecta no FTP quando há títulos novos: o FTP da hospedagem
-# não aceita conexão criptografada (FTPS), então a senha viaja aberta a cada conexão.
+# 2. Publica a pasta site/ em pacificadores.org/paci27-lira/ (só o que mudou) por HTTPS,
+#    pelo site/publicar.php (scripts/publicar.mjs). Não usa senha: o GitHub emite um token
+#    assinado para esta execução (OIDC) e o publicar.php confere esse token.
+# 3. Só se a publicação por HTTPS falhar e os Secrets de FTP existirem: envia por FTP.
+#    O FTP da hospedagem não tem criptografia (a senha viaja aberta). Depois que o HTTPS
+#    estiver funcionando, apague os Secrets FTP_* e o FTP deixa de ser usado.
+# Roda a cada envio para o GitHub e a cada 10 minutos, para pegar PDFs novos; nas rodadas
+# automáticas, só publica quando há títulos novos.
 # Ações de terceiros fixadas pelo commit (não pela etiqueta), para não mudarem sem aviso.
 on:
   push:
@@ -20,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # token OIDC que o publicar.php confere
 
 concurrency:
   group: deploy-locaweb
@@ -31,23 +36,16 @@ jobs:
     env:
       FTP_CONFIGURADO: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
     steps:
-      - name: Avisar se o FTP ainda não foi configurado
-        if: env.FTP_CONFIGURADO != 'true'
-        run: echo "::notice::Configure FTP_SERVER, FTP_USERNAME e FTP_PASSWORD em Settings > Secrets and variables > Actions para publicar."
-
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        if: env.FTP_CONFIGURADO == 'true'
         with:
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        if: env.FTP_CONFIGURADO == 'true'
         with:
           node-version: 20
 
       - name: Ler títulos de dentro dos PDFs
         id: titulos
-        if: env.FTP_CONFIGURADO == 'true'
         continue-on-error: true
         env:
           LIRA_ENDPOINT: https://script.google.com/macros/s/AKfycbxC_iy-A6rgQJGTBm_sOCfMBBbj0SToZ1zp0xLfUsGCD6iT6owgujqD4-igG3ocB9CbPg/exec
@@ -55,8 +53,14 @@ jobs:
           npm install --no-save --silent --ignore-scripts pdfjs-dist@4.10.38
           node scripts/titulos.mjs
 
-      - name: Enviar por FTP
-        if: env.FTP_CONFIGURADO == 'true' && (github.event_name != 'schedule' || steps.titulos.outputs.mudou == 'true')
+      - name: Publicar por HTTPS
+        id: https
+        if: github.event_name != 'schedule' || steps.titulos.outputs.mudou == 'true'
+        continue-on-error: true
+        run: node scripts/publicar.mjs
+
+      - name: Enviar por FTP (reserva, só se o HTTPS falhar)
+        if: steps.https.outcome == 'failure' && env.FTP_CONFIGURADO == 'true'
         uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -65,3 +69,9 @@ jobs:
           protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
           local-dir: ./site/
           server-dir: ${{ vars.FTP_DIR || '/public_html/paci27-lira/' }}
+
+      - name: Falhou?
+        if: steps.https.outcome == 'failure' && env.FTP_CONFIGURADO != 'true'
+        run: |
+          echo "::error::A publicação por HTTPS falhou e não há FTP de reserva. Veja o passo 'Publicar por HTTPS'."
+          exit 1

@@ -78,6 +78,10 @@ Se o código do Apps Script mudar depois: **Implantar → Gerenciar implantaçõ
 
 ### 3. Envio automático para a Locaweb
 
+A publicação é feita **por HTTPS, sem senha**: o workflow pede ao GitHub um token assinado (OIDC) e manda os arquivos para `site/publicar.php`, que confere esse token com as chaves públicas do GitHub e só aceita este repositório, branch `main`, workflow `deploy.yml`. Nada precisa ser configurado para isso.
+
+O FTP fica só como **reserva** (usado apenas se a publicação por HTTPS falhar), e só se os Secrets abaixo existirem. Para instalar o site do zero numa pasta vazia, o primeiro envio precisa ser pelo FTP (para o `publicar.php` chegar lá). Depois que o HTTPS estiver funcionando, o recomendado é **apagar os Secrets FTP_\*** e trocar a senha do FTP na Locaweb: o FTP da hospedagem não tem criptografia.
+
 No GitHub: **Settings → Secrets and variables → Actions**.
 
 **Secrets** (aba *Secrets*):
@@ -104,6 +108,7 @@ Auditoria feita em 01/12/2026. Para repetir os testes (só leitura, nada é alte
 **O que já está no site**
 - Cabeçalhos de segurança em todas as respostas (`.htaccess`): política de conteúdo (CSP) na página, proteção contra o site ser embutido em outro (clickjacking), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS e redirecionamento de HTTP para HTTPS.
 - Arquivos que começam com `.` ou `_` não abrem no navegador (ex.: `.ftp-deploy-sync-state.json`, que o deploy deixa no servidor, e `_lib.php`). A pasta `cache/` também é fechada.
+- `publicar.php` (publicação) recusa qualquer pedido sem token do GitHub Actions deste repositório, branch `main`, workflow `deploy.yml`; só grava dentro de `paci27-lira`, fora de `cache/`, com extensões conhecidas, e confere o conteúdo de cada arquivo (sha256) antes de trocar.
 - `pdf.php` só entrega arquivos da pasta da LIRA ou da demonstração, só se forem PDF de verdade e com no máximo 40 MB; o nome do arquivo baixado é filtrado.
 - `lista.php` confere e limpa a resposta do Apps Script; se o Google falhar, usa a última lista boa e espera antes de tentar de novo.
 - O PHP não mostra erros nem a versão na resposta.
@@ -111,7 +116,7 @@ Auditoria feita em 01/12/2026. Para repetir os testes (só leitura, nada é alte
 
 **Cuidados que dependem de pessoas**
 - **Tudo o que entra na pasta do Drive vira público** (o Apps Script libera o link de cada PDF). Só PDFs da LIRA nessa pasta; rascunhos com `_` na frente do nome.
-- **FTP sem criptografia:** a hospedagem só aceita FTP comum, então a senha viaja aberta a cada envio. Por isso o envio automático só conecta quando há algo novo. Recomendado: criar na Locaweb um **usuário FTP só para a pasta `public_html/paci27-lira`** e usar esse usuário nos Secrets (com ele, `FTP_DIR` passa a ser `/`). Assim, se a senha vazar, ninguém mexe no WordPress.
+- **FTP sem criptografia:** a hospedagem só aceita FTP comum (a senha viaja aberta). Por isso a publicação passou a ser por HTTPS, pelo `publicar.php`, que só aceita pedidos assinados pelo GitHub para este repositório. Depois de conferir que o HTTPS funciona: apagar os Secrets `FTP_SERVER`, `FTP_USERNAME` e `FTP_PASSWORD` do GitHub e trocar a senha do FTP na Locaweb.
 - **GitHub:** quem pode enviar para este repositório pode publicar no site. Manter a verificação em duas etapas ativa na conta e não adicionar colaboradores sem necessidade.
 - **Apps Script:** depois de mudar `apps-script/Code.gs`, atualizar a implantação (ver *Configuração › 2*).
 

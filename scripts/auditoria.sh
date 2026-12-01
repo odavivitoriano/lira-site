@@ -22,7 +22,7 @@ st "http://pacificadores.org/paci27-lira/pdf.php?id=$ID"
 st "$B/sonda-https.php"
 st "http://pacificadores.org/"
 echo "######## Arquivos que não deveriam ser públicos"
-for p in .ftp-deploy-sync-state.json _lib.php? _qualquer.txt .htaccess cache/ cache/lista.json cache/.htaccess _lib.php README.md .git/config .env assets/ assets/data/ assets/js/ assets/pdfjs/ cache/x.pdf index.html~ lista.php.bak; do st "$B/$p"; done
+for p in cache/manifesto-publicado.json cache/publicacao.log cache/oidc-jwks.json cache/recebendo/ .ftp-deploy-sync-state.json _lib.php? _qualquer.txt .htaccess cache/ cache/lista.json cache/.htaccess _lib.php README.md .git/config .env assets/ assets/data/ assets/js/ assets/pdfjs/ cache/x.pdf index.html~ lista.php.bak; do st "$B/$p"; done
 echo "-- trecho do .ftp-deploy-sync-state.json (se público):"
 curl -s -m 30 "$B/.ftp-deploy-sync-state.json" | head -c 300; echo
 echo "######## pdf.php com entradas estranhas"
@@ -34,6 +34,10 @@ st "$B/pdf.php?id[]=x"
 st "$B/pdf.php?id=$ID&aquecer=1"
 echo "-- nome com quebra de linha (injeção de cabeçalho):"
 curl -s -D - -o /dev/null -m 30 "$B/pdf.php?id=$ID&baixar=1&nome=a%0d%0aSet-Cookie:%20x=1.pdf" | grep -iE '^(content-disposition|set-cookie)'
+echo "######## publicar.php (só o GitHub pode publicar)"
+st "$B/publicar.php"
+st "$B/publicar.php" -X POST -H "Content-Type: application/json" -d '{"acao":"comparar"}'
+st "$B/publicar.php" -X POST -H "X-Lira-Token: eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJyZXBvc2l0b3J5IjoieCJ9.eA" -d '{"acao":"comparar"}'
 echo "######## Métodos"
 st "$B/" -X TRACE
 st "$B/" -X OPTIONS
