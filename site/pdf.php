@@ -50,6 +50,18 @@ if (!is_file($arquivo) || filesize($arquivo) < 100) {
 // mais recente assim que a página abre, para a primeira leitura não esperar o Drive).
 if (isset($_GET['aquecer'])) { header('Cache-Control: no-store'); http_response_code(204); exit; }
 
+// Contagem anônima (painel interno): downloads e PDFs abertos direto, fora do leitor da página
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    $baixando = isset($_GET['baixar']);
+    $direto = isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'document';
+    if ($baixando || $direto) {
+        require_once __DIR__ . '/_estatisticas.php';
+        if (isset(estat_ids_oficiais()[$id])) {
+            estat_registra(function (&$dia) use ($id, $baixando) { estat_soma($dia, $baixando ? 'downloads' : 'pdf_direto', $id); });
+        }
+    }
+}
+
 $nome = isset($_GET['nome']) && is_string($_GET['nome']) ? preg_replace('/[^A-Za-z0-9._-]/', '', substr($_GET['nome'], 0, 80)) : '';
 if ($nome === '' || substr($nome, -4) !== '.pdf') $nome = 'LIRA.pdf';
 

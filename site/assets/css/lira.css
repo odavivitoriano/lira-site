@@ -357,3 +357,5 @@ a { color: inherit; }
 .sobre__lema { margin: 0 0 8px; font-family: var(--f-titulo); font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-size: clamp(48px, 6.6vw, 88px); text-wrap: balance; }
 /* A tagline é o título grande da seção; o bloco da direita fica um degrau abaixo */
 .sobre__titulo { font-size: clamp(30px, 3.4vw, 42px); text-wrap: balance; }
+
+.rodape__nota { margin-top: 10px; font-size: 14px; opacity: .8; }

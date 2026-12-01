@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de acessos · LIRA</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFFFFF">
+<base href="/paci27-lira/">
+<link rel="preconnect" href="https://use.typekit.net" crossorigin>
+<link rel="stylesheet" href="https://use.typekit.net/axg7oyu.css">
+<link rel="stylesheet" href="assets/css/lira.css?v=18">
+<link rel="stylesheet" href="assets/css/painel.css?v=2">
+</head>
+<body class="painel">
+
+<header class="pn-topo">
+  <div class="pn-wrap pn-topo__in">
+    <a class="pn-topo__marca" href="./"><img src="assets/img/lira-logo-paci27.png" alt="LIRA · PACI27: abrir o site" width="720" height="373"></a>
+    <div class="pn-topo__titulo">
+      <h1>Painel de acessos</h1>
+      <p class="pn-topo__sub" id="pn-atualizado">Uso interno da equipe do PACI27</p>
+    </div>
+    <div class="pn-topo__acoes" id="pn-controles" hidden>
+      <div class="pn-periodo" role="group" aria-label="Período">
+        <button type="button" data-periodo="hoje" aria-pressed="false">Hoje</button>
+        <button type="button" data-periodo="7" aria-pressed="true">7 dias</button>
+        <button type="button" data-periodo="tudo" aria-pressed="false">Tudo</button>
+      </div>
+      <button type="button" class="pn-atualizar" id="pn-atualizar">Atualizar</button>
+    </div>
+  </div>
+</header>
+
+<main class="pn-wrap" id="pn-conteudo">
+
+  <section class="pn-entrar" id="pn-entrar" hidden aria-labelledby="pn-entrar-titulo">
+    <h2 id="pn-entrar-titulo">Este painel é interno</h2>
+    <p id="pn-entrar-texto">Para ver os números, abra o link do painel que a equipe recebeu, ou cole aqui a chave.</p>
+    <form class="pn-entrar__form" id="pn-entrar-form">
+      <label for="pn-chave">Chave do painel</label>
+      <div class="pn-entrar__linha">
+        <input id="pn-chave" type="password" autocomplete="off" spellcheck="false" required>
+        <button type="submit" class="botao botao--preto">Entrar</button>
+      </div>
+    </form>
+  </section>
+
+  <p class="pn-estado" id="pn-estado" role="status" aria-live="polite">Carregando os números…</p>
+
+  <div id="pn-painel" hidden>
+    <section class="pn-numeros" aria-label="Resumo do período" id="pn-numeros"></section>
+
+    <section class="pn-bloco" id="pn-bloco-dias" aria-labelledby="pn-dias-titulo">
+      <div class="pn-bloco__cab">
+        <h2 id="pn-dias-titulo">Pessoas por dia</h2>
+        <p class="pn-bloco__nota" id="pn-dias-nota"></p>
+      </div>
+      <div class="pn-grafico" id="pn-dias"></div>
+      <details class="pn-tabela-ver"><summary>Ver em tabela</summary><div id="pn-dias-tabela"></div></details>
+    </section>
+
+    <section class="pn-bloco" id="pn-bloco-meditacoes" aria-labelledby="pn-med-titulo">
+      <div class="pn-bloco__cab">
+        <h2 id="pn-med-titulo">Meditações</h2>
+        <p class="pn-bloco__nota">Quantas vezes cada uma foi aberta no site, quantas pessoas chegaram à última página e quantos downloads.</p>
+      </div>
+      <div class="pn-tabela-rola" id="pn-meditacoes"></div>
+    </section>
+
+    <section class="pn-bloco" id="pn-bloco-horas" aria-labelledby="pn-horas-titulo">
+      <div class="pn-bloco__cab">
+        <h2 id="pn-horas-titulo">Horário dos acessos</h2>
+        <p class="pn-bloco__nota" id="pn-horas-nota"></p>
+      </div>
+      <div class="pn-grafico" id="pn-horas"></div>
+      <details class="pn-tabela-ver"><summary>Ver em tabela</summary><div id="pn-horas-tabela"></div></details>
+    </section>
+
+    <div class="pn-grade">
+      <section class="pn-bloco pn-bloco--curto" id="pn-bloco-origens" aria-labelledby="pn-origens-titulo">
+        <h2 id="pn-origens-titulo">De onde vêm as visitas</h2>
+        <div id="pn-origens"></div>
+      </section>
+      <section class="pn-bloco pn-bloco--curto" id="pn-bloco-aparelhos" aria-labelledby="pn-aparelhos-titulo">
+        <h2 id="pn-aparelhos-titulo">Aparelho</h2>
+        <div id="pn-aparelhos"></div>
+      </section>
+      <section class="pn-bloco pn-bloco--curto" id="pn-bloco-rotas" aria-labelledby="pn-rotas-titulo">
+        <h2 id="pn-rotas-titulo">Por onde entram</h2>
+        <div id="pn-rotas"></div>
+      </section>
+      <section class="pn-bloco pn-bloco--curto" id="pn-bloco-de" aria-labelledby="pn-de-titulo">
+        <h2 id="pn-de-titulo">Onde abrem a meditação</h2>
+        <div id="pn-de"></div>
+      </section>
+      <section class="pn-bloco pn-bloco--curto" id="pn-bloco-cliques" aria-labelledby="pn-cliques-titulo">
+        <h2 id="pn-cliques-titulo">Cliques nos convites</h2>
+        <div id="pn-cliques"></div>
+      </section>
+    </div>
+
+    <section class="pn-como" aria-labelledby="pn-como-titulo">
+      <h2 id="pn-como-titulo">Como contamos</h2>
+      <ul>
+        <li>Sem cookies e sem guardar IP: o site soma só totais por dia. Quem pede “não rastrear” no navegador não entra na conta.</li>
+        <li><strong>Pessoas</strong> são aparelhos diferentes no mesmo dia. A mesma pessoa em dois dias conta duas vezes; por isso o painel mostra a média por dia, e não um total.</li>
+        <li><strong>Voltaram</strong> são as pessoas do dia que já tinham aberto o site em outro dia, no mesmo aparelho e navegador.</li>
+        <li><strong>Sem origem</strong> é quase sempre WhatsApp: o aplicativo não informa de onde a pessoa veio. Para separar, compartilhe links com <code>?de=instagram</code>, <code>?de=whatsapp</code> etc. (ex.: pacificadores.org/paci27-lira/hoje?de=instagram).</li>
+        <li><strong>Até o fim</strong>: a última página da meditação apareceu na tela. Downloads contam também quem baixa pelo link direto.</li>
+        <li>Os números começam em 1º/12/2026, quando a contagem entrou no ar. A demonstração (Tesseract) não entra na conta.</li>
+      </ul>
+      <button type="button" class="pn-sair" id="pn-sair">Esquecer a chave neste aparelho</button>
+    </section>
+  </div>
+</main>
+
+<div class="pn-dica" id="pn-dica" role="tooltip" hidden></div>
+
+<script src="assets/js/painel.js?v=2" defer></script>
+</body>
+</html>

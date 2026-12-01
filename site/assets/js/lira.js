@@ -167,11 +167,53 @@
   function linkDe(item) { return BASE + (item.manual ? "manual" : dois(item.numero)) + (DEMO ? "?demo" : ""); }
   function mudaEndereco(url) { try { history.replaceState(null, "", url); } catch (e) {} }
 
+  // ---------- contagem anônima de acessos (painel interno) ----------
+  // Sem cookies e sem identificar ninguém: só avisa o registro.php do que aconteceu
+  // (visita, meditação aberta, leitura até o fim, clique), e ele soma nos totais do dia.
+  // O aparelho guarda só a data da última visita, para saber se a pessoa voltou.
+  // Quem pede "não rastrear" no navegador não é contado.
+  var CONTAR = !(navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true);
+  function registra(dados) {
+    if (!CONTAR) return;
+    try {
+      var corpo = JSON.stringify(dados), url = BASE + "registro.php";
+      if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([corpo], { type: "text/plain" }))) return;
+      fetch(url, { method: "POST", body: corpo, keepalive: true, credentials: "omit", headers: { "Content-Type": "text/plain" } }).catch(function () {});
+    } catch (e) {}
+  }
+  function registraVisita() {
+    var r = rotaPedida();
+    var rota = DEMO ? "demo" : !r ? "inicio" : r === "hoje" ? "hoje" : (r === "manual" || parseInt(r, 10) === 0) ? "manual" : "meditacao";
+    var h = hojeBrasilia(), hoje = h.ano + "-" + dois(h.mes + 1) + "-" + dois(h.dia), voltou = false;
+    try {
+      var ultima = localStorage.getItem("lira-visita");
+      voltou = !!ultima && ultima < hoje;
+      localStorage.setItem("lira-visita", hoje);
+    } catch (e) {}
+    var site = "", interno = false;
+    try {
+      if (document.referrer) { site = new URL(document.referrer).hostname; interno = document.referrer.indexOf(BASE) === 0; }
+    } catch (e) {}
+    var de = (location.search.match(/[?&](?:de|utm_source)=([A-Za-z0-9_-]{1,20})/) || [])[1] || "";
+    registra({ t: "visita", rota: rota, site: site, interno: interno, de: de.toLowerCase(), voltou: voltou });
+  }
+  // De onde a pessoa abriu a meditação: a seção do botão tocado (ou o link direto)
+  var abertaDe = null;
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-ler]");
+    if (!b) return;
+    abertaDe = b.closest("#manual") ? "manual" : b.closest("#recentes") ? "recentes" : b.closest("#todas") ? "galeria" : b.closest(".destaque") ? "destaque" : null;
+  }, true);
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[data-registro]");
+    if (a) registra({ t: "clique", alvo: a.getAttribute("data-registro") });
+  });
+
   // ---------- leitor ----------
   // O PDF é desenhado na página com o PDF.js (pasta assets/pdfjs), página por página,
   // conforme a pessoa rola. Funciona igual no celular, no computador e no navegador do WhatsApp.
   var leitor = $("leitor"), paginas = $("leitor-paginas"), ultimoFoco = null, itemAberto = null;
-  var pdfjs = null, carregandoPdfjs = null, trabalhador = null, docAberto = null, observador = null, leitura = 0;
+  var pdfjs = null, carregandoPdfjs = null, trabalhador = null, docAberto = null, observador = null, leitura = 0, fimObs = null;
 
   // Carrega o PDF.js uma vez só e já deixa o "worker" (que lê o PDF) aberto e reutilizável
   function carregaPdfjs() {
@@ -246,6 +288,17 @@
             vistos.forEach(function (v) { if (v.isIntersecting) desenhaPagina(v.target); });
           }, { root: paginas, rootMargin: "800px 0px" });
           Array.prototype.forEach.call(lista.children, function (c) { observador.observe(c); });
+          // Leu até o fim: a última página apareceu de verdade na tela
+          if (fimObs) fimObs.disconnect();
+          if (doc.numPages > 1) {
+            fimObs = new IntersectionObserver(function (vistos) {
+              if (vistos[0].isIntersecting && minhaLeitura === leitura) {
+                registra({ t: "fim", id: item.id });
+                fimObs.disconnect(); fimObs = null;
+              }
+            }, { root: paginas, threshold: 0.5 });
+            fimObs.observe(lista.lastElementChild);
+          }
         });
       })
       .catch(function (e) {
@@ -265,6 +318,8 @@
     $("leitor-baixar").href = item.urls.baixar;
     $("leitor-baixar").setAttribute("download", item.urls.nome);
     $("leitor-aba").href = item.urls.pdf;
+    registra({ t: "leitura", id: item.id, de: abertaDe || "link" });
+    abertaDe = null;
     if (!leitor.open) leitor.showModal();
     document.body.style.overflow = "hidden";
     $("leitor-fechar").focus();
@@ -274,6 +329,7 @@
   $("leitor-copiar").addEventListener("click", function () {
     if (!itemAberto) return;
     var url = linkDe(itemAberto), botao = this;
+    registra({ t: "clique", alvo: "copiar_link" });
     var feito = function () { botao.textContent = "Link copiado"; };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(feito, function () { window.prompt("Copie o link:", url); });
     else window.prompt("Copie o link:", url);
@@ -282,6 +338,7 @@
     itemAberto = null;
     leitura++;
     if (observador) { observador.disconnect(); observador = null; }
+    if (fimObs) { fimObs.disconnect(); fimObs = null; }
     if (docAberto) { docAberto.destroy(); docAberto = null; }
     paginas.textContent = "";
     mudaEndereco(BASE + (DEMO ? "?demo" : ""));
@@ -598,6 +655,7 @@
     capa.addEventListener("load", confere);
     if (capa.complete) confere();
     v.addEventListener("click", function () {
+      registra({ t: "video" });
       var f = document.createElement("iframe");
       f.className = "video__player";
       f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?start=" + encodeURIComponent(inicio) + "&autoplay=1&rel=0&playsinline=1";
@@ -610,6 +668,7 @@
   })();
 
   $("destaque").setAttribute("aria-busy", "true");
+  registraVisita();
 
   var mostrada = null; // a lista que está na tela, em texto, para comparar
   var salva = DEMO || rotaPedida() ? null : listaSalva(); // links /hoje e /05 esperam a lista nova

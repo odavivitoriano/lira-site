@@ -58,6 +58,14 @@ No leitor, o botão **Copiar link** copia o link da meditação aberta.
 
 Demonstração com os devocionais Tesseract de dezembro de 2025: `pacificadores.org/paci27-lira/?demo` (lista fixa em `site/assets/data/demo.json`).
 
+## Painel de acessos (interno)
+
+`pacificadores.org/paci27-lira/painel` mostra, por período (hoje, 7 dias, tudo): visitas, pessoas por dia, meditações abertas, quantos leram até o fim, downloads, quem voltou, pessoas por dia, cada meditação, horário dos acessos, de onde vêm, aparelho, por onde entram e cliques nos convites (grupo do WhatsApp, inscrição, Instagram, vídeos).
+
+- **Acesso:** só com a chave do painel. O link com a chave (`…/painel#chave=…`) foi entregue à equipe e não fica no repositório; aqui fica só o sha256 dela, em `site/estatisticas.php`. Quem abre o link uma vez fica com a chave salva naquele aparelho (botão “Esquecer a chave neste aparelho” no fim da página). Para trocar a chave, gere uma nova e troque o sha256.
+- **Como conta:** `site/registro.php` recebe avisos anônimos da página (visita, meditação aberta, leitura até o fim, cliques) e o `pdf.php` conta os downloads. Sem cookies e sem guardar IP: só totais por dia em `cache/estatisticas/` (pasta fechada para o navegador). "Pessoas" são aparelhos diferentes no mesmo dia, contados com um código sorteado a cada dia e descartado na virada. Quem pede "não rastrear" no navegador não entra na conta. Robôs (pré-visualização do WhatsApp, buscadores) não contam. A demonstração não conta.
+- **Origem dos acessos:** o WhatsApp não informa de onde a pessoa veio (aparece como "sem origem"). Para medir um canal, compartilhe o link com `?de=`: `pacificadores.org/paci27-lira/hoje?de=instagram`, `?de=whatsapp`, `?de=youtube`, `?de=email`.
+
 ## Configuração (uma vez só)
 
 ### 1. Pasta do Drive

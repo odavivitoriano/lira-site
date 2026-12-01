@@ -9,8 +9,8 @@ echo "######## Cabeçalhos"
 h "$B/"
 h "$B/lista.php"
 h "$B/pdf.php?id=$ID"
-h "$B/assets/js/lira.js?v=16"
-h "$B/assets/css/lira.css?v=16"
+h "$B/assets/js/lira.js?v=18"
+h "$B/assets/css/lira.css?v=18"
 h "$B/assets/img/og-3.jpg"
 h "$B/hoje"
 h "$B/naoexiste.html"
@@ -38,6 +38,13 @@ echo "######## publicar.php (só o GitHub pode publicar: esperado 405, 401, 403)
 st "$B/publicar.php"
 st "$B/publicar.php" -X POST -H "Content-Type: application/json" -d '{"acao":"comparar"}'
 st "$B/publicar.php" -X POST -H "X-Lira-Token: eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJyZXBvc2l0b3J5IjoieCJ9.eA" -d '{"acao":"comparar"}'
+echo "######## Painel e contagem (esperado: 200, 403, 403, 405, 403)"
+st "$B/painel"
+st "$B/estatisticas.php"
+st "$B/estatisticas.php" -H "X-Painel-Chave: chave-errada-chave-errada-chave-errada"
+st "$B/registro.php"
+st "$B/cache/estatisticas/"
+curl -s -D - -o /dev/null -m 30 "$B/painel" | grep -iE "^x-robots|^content-security" | cut -c1-80
 echo "######## Métodos"
 st "$B/" -X TRACE
 st "$B/" -X OPTIONS
