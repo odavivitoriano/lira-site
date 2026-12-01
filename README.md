@@ -38,6 +38,8 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 |---|---|
 | `site/` | O site em si (HTML, CSS, JS, imagens, fontes). É o que vai para a Locaweb. |
 | `site/assets/js/config.js` | Endereço do Apps Script e link da pasta do Drive. |
+| `site/lista.php` | Lista das meditações no próprio site (cópia da resposta do Apps Script, renovada a cada 60 s): a página abre mais rápido. |
+| `site/_lib.php` | Funções comuns do `pdf.php` e do `lista.php` (endereço do Apps Script fica aqui). |
 | `site/pdf.php` | Entrega os PDFs pelo próprio site (com cópia em `site/cache/`), para o leitor abrir dentro da página no celular. Só serve arquivos da pasta da LIRA ou da demonstração. |
 | `apps-script/Code.gs` | Código do Apps Script (fica guardado aqui só como referência). |
 | `.github/workflows/deploy.yml` | Envio automático por FTP para a Locaweb. |

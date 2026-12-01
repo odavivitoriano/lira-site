@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://use.typekit.net" crossorigin>
 <link rel="stylesheet" href="https://use.typekit.net/axg7oyu.css">
 <link rel="preload" href="assets/fonts/metropolis-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/lira.css?v=7">
+<link rel="stylesheet" href="assets/css/lira.css?v=8">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -32,7 +32,7 @@
     <a class="topo__logo" href="./" aria-label="LIRA, meditações diárias em Salmos, PACI27: início">
       <img src="assets/img/lira-logo-endosso.png" alt="PACI27 · LIRA · Meditações diárias em Salmos" width="720" height="438">
     </a>
-    <a class="topo__link" href="https://pacificadores.org/">Conheça o PACI27</a>
+    <a class="topo__link" href="https://www.instagram.com/escolapacificadores/" target="_blank" rel="noopener">Siga no Instagram</a>
   </div>
 </header>
 
@@ -49,15 +49,29 @@
     <div class="textura" aria-hidden="true"></div>
   </section>
 
-  <section class="manual" id="manual" aria-labelledby="manual-titulo" hidden>
+  <section class="guia" id="guia" aria-labelledby="guia-titulo">
     <div class="wrap">
-      <div class="manual__caixa">
-        <div class="manual__texto">
-          <h2 class="manual__titulo" id="manual-titulo">Entenda como fazer as meditações</h2>
-          <p>Antes de começar, leia o manual: ele explica como usar a LIRA e como fazer cada meditação.</p>
-          <p class="manual__nome" id="manual-nome"></p>
+      <h2 class="guia__titulo" id="guia-titulo">Entenda como fazer as meditações</h2>
+      <div class="guia__grade">
+        <div class="guia__video">
+          <!-- Trecho da live de abertura do PACI27 (YouTube XrKDEVXSXKA, a partir de 22:30).
+               Só carrega o player do YouTube quando a pessoa clica. -->
+          <button class="video" type="button" id="video-live" data-video="XrKDEVXSXKA" data-inicio="1350">
+            <img class="video__capa" src="https://i.ytimg.com/vi/XrKDEVXSXKA/maxresdefault.jpg" alt="" loading="lazy" width="1280" height="720">
+            <span class="video__play" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+            </span>
+            <span class="sr">Assistir ao trecho da live de abertura do PACI27 sobre a LIRA, no YouTube</span>
+          </button>
         </div>
-        <div class="manual__acoes" id="manual-acoes"></div>
+        <div class="guia__texto">
+          <p>Na live de abertura do PACI27, o Pr. Bernardo e a missionária Lívia explicam a dinâmica da LIRA. O trecho começa em 22:30.</p>
+          <div class="guia__manual" id="manual" hidden>
+            <p>Leia também o manual: ele explica como usar a LIRA e como fazer cada meditação.</p>
+            <p class="manual__nome" id="manual-nome"></p>
+            <div class="manual__acoes" id="manual-acoes"></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -90,7 +104,11 @@
       <div class="sobre__bloco">
         <h2 class="sobre__titulo">A LIRA prepara os alunos do PACI27</h2>
         <p class="sobre__texto">Em janeiro, a escola continua presencialmente em <span class="nb">Capela do Alto-SP</span>.</p>
-        <a class="botao botao--branco" href="https://pacificadores.org/">Conheça o PACI27</a>
+        <div class="sobre__acoes">
+          <a class="botao botao--branco" href="https://chat.whatsapp.com/C9vTff00GoU7q3inBqD9fG" target="_blank" rel="noopener">Entrar no grupo do PACI27</a>
+          <a class="botao botao--contorno-branco" href="https://youtu.be/M_lU8VH1sqI" target="_blank" rel="noopener">Assistir ao vídeo tema</a>
+          <a class="botao botao--contorno-branco" href="https://www.instagram.com/escolapacificadores/" target="_blank" rel="noopener">Seguir no Instagram</a>
+        </div>
       </div>
     </div>
     <div class="textura" aria-hidden="true"></div>
@@ -101,10 +119,15 @@
   <div class="wrap">
     <div class="rodape__in">
       <img class="rodape__assinatura" src="assets/img/assinatura-paci27-branca.png" alt="PACI27" width="200" height="209">
-      <div>
-        <p class="rodape__forte">LIRA é a matéria preparatória do PACI27</p>
-        <p>Escola Pacificadores · Missão AMME · <a href="https://www.instagram.com/escolapacificadores/">@escolapacificadores</a></p>
+      <div class="rodape__texto">
+        <p class="rodape__forte">LIRA é a matéria preparatória do PACI27.</p>
+        <p>A Escola Pacificadores é realizada pela Missão AMME.</p>
       </div>
+      <ul class="rodape__links">
+        <li><a href="https://form.jotform.com/midiaamme/paci27" target="_blank" rel="noopener">Inscrição no PACI27</a></li>
+        <li><a href="https://www.instagram.com/escolapacificadores/" target="_blank" rel="noopener">Instagram do PACI</a></li>
+        <li><a href="https://www.instagram.com/missaoamme/" target="_blank" rel="noopener">Instagram da Missão AMME</a></li>
+      </ul>
     </div>
   </div>
   <div class="textura" aria-hidden="true"></div>
@@ -128,7 +151,7 @@
   <button class="aviso__fechar" id="aviso-fechar" type="button">Entendi</button>
 </div>
 
-<script src="assets/js/config.js?v=7"></script>
-<script src="assets/js/lira.js?v=7"></script>
+<script src="assets/js/config.js?v=8"></script>
+<script src="assets/js/lira.js?v=8"></script>
 </body>
 </html>

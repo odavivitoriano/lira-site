@@ -114,15 +114,20 @@
   // O PDF é desenhado na página com o PDF.js (pasta assets/pdfjs), página por página,
   // conforme a pessoa rola. Funciona igual no celular, no computador e no navegador do WhatsApp.
   var leitor = $("leitor"), paginas = $("leitor-paginas"), ultimoFoco = null, itemAberto = null;
-  var pdfjs = null, docAberto = null, observador = null, leitura = 0;
+  var pdfjs = null, carregandoPdfjs = null, trabalhador = null, docAberto = null, observador = null, leitura = 0;
 
+  // Carrega o PDF.js uma vez só e já deixa o "worker" (que lê o PDF) aberto e reutilizável
   function carregaPdfjs() {
     if (pdfjs) return Promise.resolve(pdfjs);
-    return import(BASE + "assets/pdfjs/pdf.min.js").then(function (m) {
-      m.GlobalWorkerOptions.workerSrc = BASE + "assets/pdfjs/pdf.worker.min.js";
-      pdfjs = m;
-      return m;
-    });
+    if (!carregandoPdfjs) {
+      carregandoPdfjs = import(BASE + "assets/pdfjs/pdf.min.js").then(function (m) {
+        m.GlobalWorkerOptions.workerSrc = BASE + "assets/pdfjs/pdf.worker.min.js";
+        try { trabalhador = new m.PDFWorker({ name: "lira" }); } catch (e) { trabalhador = null; }
+        pdfjs = m;
+        return m;
+      }, function (e) { carregandoPdfjs = null; throw e; });
+    }
+    return carregandoPdfjs;
   }
 
   function estado(texto, comAlternativas) {
@@ -161,7 +166,9 @@
     estado("Abrindo a meditação…");
     carregaPdfjs()
       .then(function (lib) {
-        return lib.getDocument({ url: item.urls.pdf, isEvalSupported: false }).promise;
+        var opcoes = { url: item.urls.pdf, isEvalSupported: false };
+        if (trabalhador) opcoes.worker = trabalhador;
+        return lib.getDocument(opcoes).promise;
       })
       .then(function (doc) {
         if (minhaLeitura !== leitura) { doc.destroy(); return; }
@@ -247,7 +254,7 @@
   });
 
   function botaoLer(item, classe, texto) {
-    var b = el("button", { type: "button", "class": classe, text: texto });
+    var b = el("button", { type: "button", "class": classe, text: texto, "data-ler": "" });
     b.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo);
     b.addEventListener("click", function () { abreLeitor(item); });
     return b;
@@ -264,10 +271,14 @@
     var box = $("destaque");
     box.textContent = "";
     box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: item.titulo }));
-    box.appendChild(el("p", { "class": "destaque__meta" }, [
-      el("span", { text: "Meditação " + dois(item.numero) }),
-      item.salmo && !item.semTitulo ? el("span", { text: item.salmo }) : null,
-      el("span", { text: "Publicada em " + dataLonga(item.criado) })
+    var comSalmo = item.salmo && !item.semTitulo;
+    box.appendChild(el("div", { "class": "destaque__info" }, [
+      el("p", { "class": "destaque__sub" }, [
+        el("span", { text: "Meditação " + dois(item.numero) }),
+        comSalmo ? el("span", { "class": "destaque__divisor", "aria-hidden": "true" }) : null,
+        comSalmo ? el("span", { text: item.salmo }) : null
+      ]),
+      el("p", { "class": "destaque__data", text: "Publicada em " + dataLonga(item.criado) })
     ]));
     var baixar = linkBaixar(item, "botao botao--preto", "Baixar PDF");
     baixar.insertBefore(iconeBaixar(), baixar.firstChild);
@@ -337,7 +348,7 @@
     itens.forEach(function (item) {
       // Ordem no código = ordem lida pelo leitor de tela ("Ler a meditação 01, Salmo 13, título");
       // a ordem visual (salmo no alto) vem do CSS.
-      var capa = el("button", { type: "button", "class": "capa__botao" }, [
+      var capa = el("button", { type: "button", "class": "capa__botao", "data-ler": "" }, [
         el("span", { "class": "sr", text: "Ler a meditação " }),
         el("span", { "class": "capa__num", text: dois(item.numero) }),
         el("span", { "class": "sr", text: ", " }),
@@ -364,7 +375,7 @@
   function desenhaManual(manual) {
     var secao = $("manual");
     if (!manual) { secao.hidden = true; return; }
-    var ler = el("button", { type: "button", "class": "botao botao--preto", text: "Ler o manual" });
+    var ler = el("button", { type: "button", "class": "botao botao--preto", text: "Ler o manual", "data-ler": "" });
     ler.addEventListener("click", function () { abreLeitor(manual); });
     var baixar = el("a", { "class": "botao botao--contorno-escuro", href: manual.urls.baixar, text: "Baixar", "data-baixar": "" });
     baixar.setAttribute("download", manual.urls.nome);
@@ -378,10 +389,12 @@
     secao.hidden = false;
   }
 
-  function mostra(dados) {
+  var maisRecenteAtual = null;
+  // semRota: redesenho depois da primeira vez (não reabre o leitor pelo endereço)
+  function mostra(dados, semRota) {
     var itens = dados.itens, manual = dados.manual;
     desenhaManual(manual);
-    var rota = rotaPedida();
+    var rota = semRota ? null : rotaPedida();
     if (rota === "manual" || (rota && /^\d+$/.test(rota) && parseInt(rota, 10) === 0)) {
       if (manual) abreLeitor(manual);
       rota = null;
@@ -397,6 +410,7 @@
     var maisRecente = itens.reduce(function (a, b) {
       return (b.numero > a.numero || (b.numero === a.numero && b.criado > a.criado)) ? b : a;
     });
+    maisRecenteAtual = maisRecente;
     var recentes = itens.filter(function (i) { return i !== maisRecente; })
       .sort(function (a, b) { return (b.criado - a.criado) || (b.numero - a.numero); })
       .slice(0, 3);
@@ -427,24 +441,114 @@
     });
   }
 
-  function carregaDados() {
-    if (/[?&]demo\b/.test(location.search)) return carregaDemo();
-    if (!cfg.endpoint) return Promise.reject(new Error("endpoint não configurado em assets/js/config.js"));
+  function buscaJson(url, ms) {
     var ctrl = window.AbortController ? new AbortController() : null;
-    var tempo = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
-    return fetch(cfg.endpoint, { signal: ctrl ? ctrl.signal : undefined, redirect: "follow" })
+    var tempo = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms);
+    return fetch(url, { signal: ctrl ? ctrl.signal : undefined, redirect: "follow" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || d.ok === false || !Array.isArray(d.arquivos)) throw new Error((d && d.erro) || "resposta inválida");
+        return d;
+      })
       .finally(function () { clearTimeout(tempo); });
   }
 
+  // A lista vem do lista.php (no próprio site, com cache de 60 s), que é bem mais rápido
+  // que chamar o Apps Script direto. Se ele falhar, tenta o Apps Script.
+  function carregaDados() {
+    if (DEMO) return carregaDemo();
+    return buscaJson(BASE + "lista.php", 8000).catch(function (e) {
+      if (window.console) console.warn("[LIRA] lista.php:", e);
+      if (!cfg.endpoint) throw new Error("endpoint não configurado em assets/js/config.js");
+      return buscaJson(cfg.endpoint, 15000);
+    });
+  }
+
+  // Última lista vista fica no aparelho: quem volta vê a página na hora,
+  // e ela se atualiza sozinha quando a lista nova chega.
+  var CHAVE = "lira-lista-v1";
+  function listaSalva() {
+    try {
+      var s = JSON.parse(localStorage.getItem(CHAVE) || "null");
+      if (s && s.dados && Date.now() - s.t < 7 * 864e5) return s.dados;
+    } catch (e) {}
+    return null;
+  }
+  function guardaLista(d) { try { localStorage.setItem(CHAVE, JSON.stringify({ t: Date.now(), dados: d })); } catch (e) {} }
+
+  // Deixa o leitor pronto antes do clique: avisa o servidor para ter o PDF mais recente
+  // em cache e carrega o PDF.js quando o aparelho estiver ocioso.
+  function economia() {
+    var c = navigator.connection;
+    return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || "")));
+  }
+  function quandoOcioso(fn) { (window.requestIdleCallback || function (f) { return setTimeout(f, 1500); })(fn, { timeout: 4000 }); }
+  function preparaLeitura(item) {
+    if (!item) return;
+    quandoOcioso(function () {
+      fetch(item.urls.pdf + "&aquecer=1", { cache: "no-store" }).catch(function () {});
+      if (!economia()) carregaPdfjs().catch(function () {});
+    });
+  }
+  // Ao encostar num botão de ler, já começa a carregar o leitor
+  ["pointerover", "touchstart", "focusin"].forEach(function (tipo) {
+    document.addEventListener(tipo, function (ev) {
+      if (ev.target.closest && ev.target.closest("[data-ler]")) carregaPdfjs().catch(function () {});
+    }, { passive: true });
+  });
+
+  // ---------- vídeo da live (capa que vira player no clique) ----------
+  (function () {
+    var v = $("video-live");
+    if (!v) return;
+    var id = v.getAttribute("data-video"), inicio = v.getAttribute("data-inicio") || "0";
+    var capa = v.querySelector("img");
+    var reserva = function () {
+      if (capa.dataset.reserva) return;
+      capa.dataset.reserva = "1";
+      capa.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+    };
+    capa.addEventListener("error", reserva);
+    // O YouTube devolve uma imagem cinza de 120px quando não há capa em alta resolução
+    var confere = function () { if (capa.naturalWidth && capa.naturalWidth < 200) reserva(); };
+    capa.addEventListener("load", confere);
+    if (capa.complete) confere();
+    v.addEventListener("click", function () {
+      var f = document.createElement("iframe");
+      f.className = "video__player";
+      f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?start=" + encodeURIComponent(inicio) + "&autoplay=1&rel=0&playsinline=1";
+      f.title = "Live de abertura do PACI27: a dinâmica da LIRA";
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      f.allowFullscreen = true;
+      v.parentNode.replaceChild(f, v);
+      f.focus();
+    });
+  })();
+
   $("destaque").setAttribute("aria-busy", "true");
+
+  var mostrada = null; // a lista que está na tela, em texto, para comparar
+  var salva = DEMO || rotaPedida() ? null : listaSalva(); // links /hoje e /05 esperam a lista nova
+  if (salva) {
+    mostra(prepara(salva.arquivos));
+    mostrada = JSON.stringify(salva.arquivos);
+    $("destaque").removeAttribute("aria-busy");
+  }
 
   carregaDados()
     .then(function (dados) {
-      if (!dados || dados.ok === false) throw new Error((dados && dados.erro) || "resposta inválida");
-      mostra(prepara(dados.arquivos || []));
+      if (!DEMO) guardaLista(dados);
+      var nova = JSON.stringify(dados.arquivos);
+      if (nova !== mostrada) {
+        mostra(prepara(dados.arquivos), mostrada !== null);
+        mostrada = nova;
+      }
+      preparaLeitura(maisRecenteAtual);
     })
-    .catch(function (e) { falha(e && e.message ? e.message : e); })
+    .catch(function (e) {
+      if (mostrada === null) falha(e && e.message ? e.message : e);
+      else if (window.console) console.warn("[LIRA] mantendo a última lista:", e);
+    })
     .finally(function () { $("destaque").removeAttribute("aria-busy"); });
 
   // exposto só para testes
