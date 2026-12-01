@@ -25,6 +25,44 @@
   function dois(n) { return n < 10 ? "0" + n : String(n); }
   function dataLonga(d) { return d.getDate() + " de " + MESES[d.getMonth()]; }
   function dataCurta(d) { return d.getDate() + " " + MESES_CURTOS[d.getMonth()]; }
+  var SEMANA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+  function diaTexto(d) { return d.getDate() === 1 ? "1º" : String(d.getDate()); }
+  // Pelo manual, o número da meditação é o dia de dezembro em que ela deve ser estudada
+  // (o PDF sai na véspera). Devolve esse dia, ou null para o manual e números fora de 1 a 31.
+  function diaDeEstudo(item) {
+    if (item.manual || !item.numero || item.numero > 31) return null;
+    var c = item.criado, ano = c.getFullYear();
+    if (c.getMonth() === 0 && c.getDate() < 15) ano--; // publicado no começo de janeiro
+    return new Date(ano, 11, item.numero);
+  }
+  // "hoje", "amanha" ou "" comparando o dia de estudo com a data de Brasília
+  function relativo(d) {
+    var h = hojeBrasilia();
+    if (d.getFullYear() !== h.ano || d.getMonth() !== h.mes) return "";
+    return d.getDate() === h.dia ? "hoje" : d.getDate() === h.dia + 1 ? "amanha" : "";
+  }
+  function dataEstudoLonga(item) {
+    var d = diaDeEstudo(item);
+    if (!d) return "Publicado em " + dataLonga(item.criado);
+    var r = relativo(d), dia = diaTexto(d) + " de dezembro";
+    if (r === "hoje") return "Para hoje, " + dia;
+    if (r === "amanha") return "Para amanhã, " + dia;
+    return SEMANA[d.getDay()] + ", " + dia;
+  }
+  function dataEstudoCurta(item) {
+    var d = diaDeEstudo(item);
+    if (!d) return dataCurta(item.criado);
+    var r = relativo(d);
+    return r === "hoje" ? "Hoje" : r === "amanha" ? "Amanhã" : diaTexto(d) + " dez.";
+  }
+  // Hoje no horário de Brasília: { dia, mes (0 a 11), ano }
+  function hojeBrasilia() {
+    try {
+      var p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", day: "numeric", month: "numeric", year: "numeric" }).formatToParts(new Date());
+      var v = {}; p.forEach(function (x) { v[x.type] = parseInt(x.value, 10); });
+      return { dia: v.day, mes: v.month - 1, ano: v.year };
+    } catch (e) { var d = new Date(); return { dia: d.getDate(), mes: d.getMonth(), ano: d.getFullYear() }; }
+  }
 
   // Os PDFs passam pelo pdf.php, no próprio domínio: assim o leitor abre dentro da página
   // em qualquer aparelho. O Google Drive fica só como alternativa se algo falhar.
@@ -86,6 +124,8 @@
         ehManual: info.manual,
         titulo: titulo || salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
         semTitulo: !titulo,
+        // Subtítulo do PDF: as emoções tratadas na meditação (ex.: "Perturbação e ira")
+        subtitulo: info.manual ? "" : (doPdf.tema || ""),
         criado: new Date(a.criado)
       };
     });
@@ -286,6 +326,7 @@
     var box = $("destaque");
     box.textContent = "";
     box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: item.titulo }));
+    if (item.subtitulo) box.appendChild(el("p", { "class": "destaque__subtitulo", text: item.subtitulo }));
     var comSalmo = !item.manual && item.salmo && !item.semTitulo;
     box.appendChild(el("div", { "class": "destaque__info" }, [
       el("p", { "class": "destaque__sub" }, [
@@ -293,7 +334,7 @@
         comSalmo ? el("span", { "class": "destaque__divisor", "aria-hidden": "true" }) : null,
         comSalmo ? el("span", { text: item.salmo }) : null
       ]),
-      el("p", { "class": "destaque__data", text: (item.manual ? "Publicado em " : "Publicada em ") + dataLonga(item.criado) })
+      el("p", { "class": "destaque__data", text: dataEstudoLonga(item) })
     ]));
     var baixar = linkBaixar(item, "botao botao--preto", "Baixar PDF");
     baixar.insertBefore(iconeBaixar(), baixar.firstChild);
@@ -340,9 +381,10 @@
         el("span", { "class": "item__num", "aria-hidden": "true", text: dois(item.numero) }),
         el("div", { "class": "item__info" }, [
           el("h3", { "class": "item__titulo" }, [el("span", { "class": "sr", text: "Meditação " + dois(item.numero) + ": " }), document.createTextNode(item.titulo)]),
+          item.subtitulo ? el("p", { "class": "item__subtitulo", text: item.subtitulo }) : null,
           el("p", { "class": "item__meta" }, [
             item.salmo && !item.semTitulo ? el("span", { "class": "item__salmo", text: item.salmo }) : null,
-            el("span", { "class": "item__data", text: dataCurta(item.criado) }),
+            el("span", { "class": "item__data", text: dataEstudoCurta(item) }),
             novo ? el("span", { "class": "item__novo", text: "Nova" }) : null
           ])
         ]),
@@ -361,13 +403,13 @@
     var grade = $("galeria");
     grade.textContent = "";
     itens.forEach(function (item) {
-      // Ordem no código = ordem lida pelo leitor de tela ("Ler a meditação 01, Salmo 13, título");
-      // a ordem visual (salmo no alto) vem do CSS.
+      // Ordem no código = ordem lida pelo leitor de tela ("Ler a meditação 01, Perturbação e ira, título");
+      // a ordem visual (subtítulo no alto) vem do CSS. Sem subtítulo, o rótulo é o salmo.
       var capa = el("button", { type: "button", "class": "capa__botao", "data-ler": "" }, [
         el("span", { "class": "sr", text: "Ler a meditação " }),
         el("span", { "class": "capa__num", text: dois(item.numero) }),
         el("span", { "class": "sr", text: ", " }),
-        el("span", { "class": "capa__rotulo", text: item.salmo && !item.semTitulo ? item.salmo : "Meditação" }),
+        el("span", { "class": "capa__rotulo", text: item.subtitulo || (item.salmo && !item.semTitulo ? item.salmo : "Meditação") }),
         el("span", { "class": "sr", text: ", " }),
         el("span", { "class": "capa__base" }, [
           el("span", { "class": "capa__titulo", text: item.titulo })
@@ -377,7 +419,10 @@
       grade.appendChild(el("li", { "class": "capa", id: "meditacao-" + dois(item.numero) }, [
         capa,
         el("div", { "class": "capa__acoes" }, [
-          el("span", { "class": "capa__data", text: dataCurta(item.criado) }),
+          el("span", { "class": "capa__data" }, [
+            el("span", { text: dataEstudoCurta(item) }),
+            item.salmo && item.subtitulo ? el("span", { "class": "capa__salmo", text: item.salmo }) : null
+          ]),
           linkBaixar(item, "link", "Baixar")
         ])
       ]));
@@ -428,9 +473,13 @@
       }
       return;
     }
-    var maisRecente = itens.reduce(function (a, b) {
+    var hoje = hojeBrasilia();
+    var doDia = hoje.mes === 11 ? itens.filter(function (i) { return i.numero === hoje.dia; })
+      .sort(function (a, b) { return b.criado - a.criado; })[0] : null;
+    var ultima = itens.reduce(function (a, b) {
       return (b.numero > a.numero || (b.numero === a.numero && b.criado > a.criado)) ? b : a;
     });
+    var maisRecente = doDia || ultima;
     maisRecenteAtual = maisRecente;
     var recentes = itens.filter(function (i) { return i !== maisRecente; })
       .sort(function (a, b) { return (b.criado - a.criado) || (b.numero - a.numero); })
