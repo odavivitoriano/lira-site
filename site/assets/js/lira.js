@@ -69,16 +69,22 @@
 
   // Devolve { itens, manual }. O arquivo 00 (ex.: "LIRA 00.pdf", "00 - Manual.pdf") ou com
   // "manual" no nome é o manual: não entra na lista, ganha seção própria e o link /manual.
-  function prepara(arquivos) {
+  // titulos: o que o GitHub leu de dentro de cada PDF (assets/data/titulos.json).
+  // Um título escrito no nome do arquivo vale mais; sem ele, usa o título de dentro do PDF.
+  function prepara(arquivos, titulos) {
+    titulos = titulos || {};
     var todos = arquivos.map(function (a) {
       var info = leNome(a.nome);
+      var doPdf = titulos[a.id] || {};
+      var titulo = info.titulo || doPdf.titulo || "";
+      var salmo = info.salmo || doPdf.salmo || null;
       return {
         id: a.id,
         numero: info.numero,
-        salmo: info.salmo,
+        salmo: salmo,
         ehManual: info.manual,
-        titulo: info.titulo || info.salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
-        semTitulo: !info.titulo,
+        titulo: titulo || salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
+        semTitulo: !titulo,
         criado: new Date(a.criado)
       };
     });
@@ -469,7 +475,7 @@
 
   // A lista vem do lista.php (no próprio site, com cache de 60 s), que é bem mais rápido
   // que chamar o Apps Script direto. Se ele falhar, tenta o Apps Script.
-  function carregaDados() {
+  function carregaLista() {
     if (DEMO) return carregaDemo();
     return buscaJson(BASE + "lista.php", 8000).catch(function (e) {
       if (window.console) console.warn("[LIRA] lista.php:", e);
@@ -477,10 +483,21 @@
       return buscaJson(cfg.endpoint, 15000);
     });
   }
+  function carregaTitulos() {
+    return fetch(BASE + "assets/data/titulos.json?t=" + Math.floor(Date.now() / 60000))
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; });
+  }
+  // Lista e títulos chegam juntos: { ok, arquivos, titulos }
+  function carregaDados() {
+    return Promise.all([carregaLista(), carregaTitulos()]).then(function (r) {
+      return { ok: true, arquivos: r[0].arquivos, titulos: r[1] || {} };
+    });
+  }
 
   // Última lista vista fica no aparelho: quem volta vê a página na hora,
   // e ela se atualiza sozinha quando a lista nova chega.
-  var CHAVE = "lira-lista-v1";
+  var CHAVE = "lira-lista-v2";
   function listaSalva() {
     try {
       var s = JSON.parse(localStorage.getItem(CHAVE) || "null");
@@ -544,17 +561,17 @@
   var mostrada = null; // a lista que está na tela, em texto, para comparar
   var salva = DEMO || rotaPedida() ? null : listaSalva(); // links /hoje e /05 esperam a lista nova
   if (salva) {
-    mostra(prepara(salva.arquivos));
-    mostrada = JSON.stringify(salva.arquivos);
+    mostra(prepara(salva.arquivos, salva.titulos));
+    mostrada = JSON.stringify([salva.arquivos, salva.titulos || {}]);
     $("destaque").removeAttribute("aria-busy");
   }
 
   carregaDados()
     .then(function (dados) {
       if (!DEMO) guardaLista(dados);
-      var nova = JSON.stringify(dados.arquivos);
+      var nova = JSON.stringify([dados.arquivos, dados.titulos]);
       if (nova !== mostrada) {
-        mostra(prepara(dados.arquivos), mostrada !== null);
+        mostra(prepara(dados.arquivos, dados.titulos), mostrada !== null);
         mostrada = nova;
       }
       preparaLeitura(maisRecenteAtual);
