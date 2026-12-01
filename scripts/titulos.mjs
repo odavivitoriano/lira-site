@@ -15,7 +15,7 @@ const ENDPOINT = process.env.LIRA_ENDPOINT || "";
 const SITE = process.env.LIRA_SITE || "https://pacificadores.org/paci27-lira/";
 const SAIDA = "site/assets/data/titulos.json";
 const REFAZER = process.env.LIRA_REFAZER === "1"; // relê todos os PDFs (ao mudar a regra)
-const REGRA = 1; // aumente quando mudar a regra abaixo, para reler tudo
+const REGRA = 2; // aumente quando mudar a regra abaixo, para reler tudo
 
 async function json(url) {
   const r = await fetch(url, { redirect: "follow" });
@@ -26,6 +26,8 @@ async function json(url) {
 const ignorar = [
   /^lira$/i,
   /^paci\s*27$/i,
+  /^miss[aã]o\s+amme$/i,
+  /^lira\s*\|\s*\d+$/i,
   /^\d{1,3}$/,
   /^(medita[cç][aã]o|devocional|lira)\s*[#nº°.:-]*\s*\d{1,3}$/i,
   /^(salmos?|sl)\.?\s*\d/i,
@@ -47,17 +49,23 @@ async function extrai(dados, nome) {
     const pagina = await doc.getPage(1);
     const conteudo = await pagina.getTextContent();
 
-    // Junta os pedaços de texto em linhas (mesma altura na página e mesmo tamanho de letra)
+    // Junta os pedaços de texto em linhas (mesma altura na página e mesmo tamanho de letra).
+    // O espaço entre pedaços vem da distância real entre eles, para não picar palavras ("S almo").
     const linhas = [];
     for (const it of conteudo.items) {
       const texto = (it.str || "").replace(/\s+/g, " ");
-      if (!texto.trim()) continue;
+      if (!texto) continue;
       const t = it.transform;
       const tamanho = Math.round(Math.hypot(t[2], t[3]) * 10) / 10 || Math.round((it.height || 0) * 10) / 10;
-      const y = Math.round(t[5]);
+      const x = t[4], y = Math.round(t[5]);
       const linha = linhas.find((l) => Math.abs(l.y - y) <= 2 && Math.abs(l.tamanho - tamanho) <= 0.6);
-      if (linha) linha.texto += (linha.texto.endsWith(" ") || texto.startsWith(" ") ? "" : " ") + texto;
-      else linhas.push({ y, tamanho, texto });
+      if (linha) {
+        const separa = x - linha.fim > tamanho * 0.18 && !linha.texto.endsWith(" ") && !texto.startsWith(" ");
+        linha.texto += (separa ? " " : "") + texto;
+        linha.fim = Math.max(linha.fim, x + (it.width || 0));
+      } else if (texto.trim()) {
+        linhas.push({ y, tamanho, texto, fim: x + (it.width || 0) });
+      }
     }
     linhas.forEach((l) => (l.texto = l.texto.replace(/\s+/g, " ").trim()));
     linhas.sort((a, b) => b.y - a.y); // de cima para baixo
@@ -69,7 +77,7 @@ async function extrai(dados, nome) {
     const salmo = achaSalmo(texto);
 
     const candidatas = linhas.filter((l) => l.texto.length >= 3 && !ignorar.some((re) => re.test(l.texto)));
-    let titulo = "";
+    let titulo = "", tema = "";
     if (candidatas.length) {
       const maior = Math.max(...candidatas.map((l) => l.tamanho));
       // Só conta como título se for visivelmente maior que o texto comum da página
@@ -81,11 +89,16 @@ async function extrai(dados, nome) {
           if (Math.abs(linhas[i].tamanho - maior) > 0.6 || ignorar.some((re) => re.test(linhas[i].texto))) break;
           partes.push(linhas[i].texto);
         }
-        titulo = partes.join(" ").replace(/\s+/g, " ").trim();
+        titulo = partes.join(" ").replace(/\s+/g, " ").trim().replace(/^\d{1,3}\s*[.)\-–—:]\s*/, "");
+        // Tema: a linha curta logo abaixo do título (ex.: "Perturbação e ira")
+        const prox = linhas[idx + partes.length];
+        if (prox && prox.texto.length <= 40 && !/[.:;]$/.test(prox.texto) && !/^(leitura|texto|lectio)\b/i.test(prox.texto) && !ignorar.some((re) => re.test(prox.texto))) {
+          tema = prox.texto;
+        }
       }
     }
     if (titulo.length > 120) titulo = "";
-    return { titulo, salmo };
+    return { titulo, salmo, tema };
   } finally {
     await doc.destroy();
   }

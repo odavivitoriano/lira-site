@@ -76,7 +76,8 @@
     var todos = arquivos.map(function (a) {
       var info = leNome(a.nome);
       var doPdf = titulos[a.id] || {};
-      var titulo = info.titulo || doPdf.titulo || "";
+      // No manual, o texto grande da 1ª página costuma ser um título de seção, não o nome do manual
+      var titulo = info.titulo || (info.manual ? "" : doPdf.titulo) || "";
       var salmo = info.salmo || doPdf.salmo || null;
       return {
         id: a.id,
