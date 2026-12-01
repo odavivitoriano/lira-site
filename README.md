@@ -23,11 +23,11 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 
 | Parte | Obrigatória? | No site |
 |---|---|---|
-| `01` | não | Número da meditação. Sem número, entra pela ordem de upload. |
+| `01` (ou `LIRA 01`) | não | Número da meditação. Sem número, entra pela ordem de upload. |
 | `Salmo 42` | não | Aparece como rótulo. Aceita `Salmos 42 e 43`, `Sl 42`. |
 | `Título da meditação` | não | Título grande. Sem título, o salmo vira o título. |
 
-- **Manual:** o arquivo com número `00` (ex.: `00 - Manual da LIRA.pdf`) não entra na lista. Ele aparece na seção "Entenda como fazer as meditações" e abre em `pacificadores.org/paci27-lira/manual`.
+- **Manual:** o arquivo com número `00` (ex.: `LIRA 00.pdf`, `00 - Manual da LIRA.pdf`) ou com "manual" no nome não entra na lista. Enquanto não há meditações, ele fica no destaque. Ele aparece na seção "Entenda como fazer as meditações" e abre em `pacificadores.org/paci27-lira/manual`.
 - Arquivo que começa com `_` (ex.: `_rascunho.pdf`) **não aparece** no site.
 - Só PDFs soltos na pasta aparecem; subpastas são ignoradas.
 - Para tirar uma meditação do ar, mova o arquivo para fora da pasta ou renomeie com `_` na frente.

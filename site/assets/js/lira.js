@@ -48,11 +48,15 @@
     return (plural ? "Salmos " : "Salmo ") + m[2].trim();
   }
 
+  // Aceita "01 - Salmo 42 - Título.pdf" e também "LIRA 01 - ...", "Lira01", "LIRA_00",
+  // "Meditação 3" etc. Um nome com "manual" marca o manual.
   function leNome(nome) {
-    var base = String(nome || "").replace(/\.pdf$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+    var original = String(nome || "");
+    var base = original.replace(/\.pdf$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
     var numero = null, salmo = null, resto = [];
-    var m = base.match(/^(\d{1,3})(?:\s*[-–—.)]\s*|\s+)(.*)$/);
-    if (m) { numero = parseInt(m[1], 10); base = m[2]; }
+    var m = base.match(/^(\d{1,3})(?:\s*[-–—.)]\s*|\s+)(.*)$/)
+         || base.match(/^(?:lira|medita[cç][aã]o|devocional|devo)\s*[#nº°.:-]*\s*(\d{1,3})(?:\s*[-–—.)]\s*|\s+|$)(.*)$/i);
+    if (m) { numero = parseInt(m[1], 10); base = m[2] || ""; }
     else if (/^\d{1,3}$/.test(base)) { numero = parseInt(base, 10); base = ""; }
     base.split(/\s+[-–—]\s+/).forEach(function (p) {
       p = p.trim();
@@ -60,11 +64,11 @@
       var s = !salmo && normalizaSalmo(p);
       if (s) salmo = s; else resto.push(p);
     });
-    return { numero: numero, salmo: salmo, titulo: resto.join(" — ") };
+    return { numero: numero, salmo: salmo, titulo: resto.join(" — "), manual: numero === 0 || /manual/i.test(original) };
   }
 
-  // Devolve { itens, manual }. O arquivo com número 00 ("00 - Manual.pdf") é o manual:
-  // não entra na lista de meditações, ganha uma seção própria e o link /manual.
+  // Devolve { itens, manual }. O arquivo 00 (ex.: "LIRA 00.pdf", "00 - Manual.pdf") ou com
+  // "manual" no nome é o manual: não entra na lista, ganha seção própria e o link /manual.
   function prepara(arquivos) {
     var todos = arquivos.map(function (a) {
       var info = leNome(a.nome);
@@ -72,20 +76,23 @@
         id: a.id,
         numero: info.numero,
         salmo: info.salmo,
+        ehManual: info.manual,
         titulo: info.titulo || info.salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
         semTitulo: !info.titulo,
         criado: new Date(a.criado)
       };
     });
-    var manual = todos.filter(function (i) { return i.numero === 0; })
+    var manual = todos.filter(function (i) { return i.ehManual; })
       .sort(function (a, b) { return b.criado - a.criado; })[0] || null;
     if (manual) {
       manual.manual = true;
+      // Sem título no nome do arquivo (ex.: "LIRA 00.pdf"), mostra um nome claro
+      if (manual.semTitulo || /^(lira\s*)?0+$/i.test(manual.titulo)) manual.titulo = "Manual da LIRA";
       manual.urls = urls(manual.id, 0);
       manual.urls.nome = "LIRA-manual.pdf";
       manual.urls.baixar = manual.urls.pdf + "&baixar=1&nome=LIRA-manual.pdf";
     }
-    var itens = todos.filter(function (i) { return i.numero !== 0; });
+    var itens = todos.filter(function (i) { return !i.ehManual; });
     // Sem número no nome? Numera pela ordem de publicação, depois do maior número usado.
     var maior = itens.reduce(function (m, i) { return i.numero ? Math.max(m, i.numero) : m; }, 0);
     itens.filter(function (i) { return !i.numero; })
@@ -255,35 +262,36 @@
 
   function botaoLer(item, classe, texto) {
     var b = el("button", { type: "button", "class": classe, text: texto, "data-ler": "" });
-    b.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo);
+    if (!item.manual) b.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo);
     b.addEventListener("click", function () { abreLeitor(item); });
     return b;
   }
   function linkBaixar(item, classe, texto) {
     var a = el("a", { "class": classe, href: item.urls.baixar, text: texto, "data-baixar": "" });
     a.setAttribute("download", item.urls.nome);
-    a.setAttribute("aria-label", texto + ": meditação " + dois(item.numero) + ", " + item.titulo + " (PDF)");
+    a.setAttribute("aria-label", item.manual ? "Baixar o manual (PDF)" : texto + ": meditação " + dois(item.numero) + ", " + item.titulo + " (PDF)");
     return a;
   }
 
   // ---------- desenho da página ----------
+  // Destaque: a meditação mais recente. Enquanto não há meditações, o manual ocupa o lugar.
   function desenhaDestaque(item) {
     var box = $("destaque");
     box.textContent = "";
     box.appendChild(el("h1", { "class": "destaque__titulo", id: "destaque-titulo", text: item.titulo }));
-    var comSalmo = item.salmo && !item.semTitulo;
+    var comSalmo = !item.manual && item.salmo && !item.semTitulo;
     box.appendChild(el("div", { "class": "destaque__info" }, [
       el("p", { "class": "destaque__sub" }, [
-        el("span", { text: "Meditação " + dois(item.numero) }),
+        el("span", { text: item.manual ? "Comece por aqui" : "Meditação " + dois(item.numero) }),
         comSalmo ? el("span", { "class": "destaque__divisor", "aria-hidden": "true" }) : null,
         comSalmo ? el("span", { text: item.salmo }) : null
       ]),
-      el("p", { "class": "destaque__data", text: "Publicada em " + dataLonga(item.criado) })
+      el("p", { "class": "destaque__data", text: (item.manual ? "Publicado em " : "Publicada em ") + dataLonga(item.criado) })
     ]));
     var baixar = linkBaixar(item, "botao botao--preto", "Baixar PDF");
     baixar.insertBefore(iconeBaixar(), baixar.firstChild);
     box.appendChild(el("div", { "class": "acoes" }, [
-      botaoLer(item, "botao botao--preto", "Ler agora"),
+      botaoLer(item, "botao botao--preto", item.manual ? "Ler o manual" : "Ler agora"),
       baixar
     ]));
   }
@@ -402,9 +410,15 @@
     if (!itens.length) {
       $("recentes").hidden = true;
       $("todas").hidden = true;
-      desenhaAviso("A primeira meditação chega em breve", manual
-        ? "Enquanto isso, leia o manual logo abaixo para entender como fazer as meditações."
-        : "Assim que for publicada, ela aparece aqui para ler e baixar.");
+      if (manual) {
+        // Só o manual publicado: ele vai para o destaque (e sai da seção do vídeo, para não repetir)
+        desenhaDestaque(manual);
+        $("manual").hidden = true;
+        maisRecenteAtual = manual;
+        if (rota === "hoje") abreLeitor(manual);
+      } else {
+        desenhaAviso("A primeira meditação chega em breve", "Assim que for publicada, ela aparece aqui para ler e baixar.");
+      }
       return;
     }
     var maisRecente = itens.reduce(function (a, b) {
