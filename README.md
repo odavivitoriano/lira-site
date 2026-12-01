@@ -93,9 +93,27 @@ No GitHub: **Settings → Secrets and variables → Actions**.
 | Nome | Padrão | Quando mudar |
 |---|---|---|
 | `FTP_DIR` | `/public_html/paci27-lira/` | Se o usuário FTP já entra dentro de `public_html`, use `/paci27-lira/`. Sempre com `/` no fim. |
-| `FTP_PROTOCOL` | `ftp` | Use `ftps` se a hospedagem exigir FTP seguro. |
+| `FTP_PROTOCOL` | `ftp` | Use `ftps` se a hospedagem passar a aceitar FTP seguro (em 01/12/2026 a Locaweb respondeu `500 Command "AUTH" not understood`, ou seja, não aceita). |
 
 Depois: aba **Actions → Publicar na Locaweb → Run workflow** para o primeiro envio.
+
+## Segurança
+
+Auditoria feita em 01/12/2026. Para repetir os testes (só leitura, nada é alterado no site): **Actions → Auditoria de segurança → Run workflow** (script em `scripts/auditoria.sh`).
+
+**O que já está no site**
+- Cabeçalhos de segurança em todas as respostas (`.htaccess`): política de conteúdo (CSP) na página, proteção contra o site ser embutido em outro (clickjacking), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS e redirecionamento de HTTP para HTTPS.
+- Arquivos que começam com `.` ou `_` não abrem no navegador (ex.: `.ftp-deploy-sync-state.json`, que o deploy deixa no servidor, e `_lib.php`). A pasta `cache/` também é fechada.
+- `pdf.php` só entrega arquivos da pasta da LIRA ou da demonstração, só se forem PDF de verdade e com no máximo 40 MB; o nome do arquivo baixado é filtrado.
+- `lista.php` confere e limpa a resposta do Apps Script; se o Google falhar, usa a última lista boa e espera antes de tentar de novo.
+- O PHP não mostra erros nem a versão na resposta.
+- O site não usa senha, cookie, formulário nem banco de dados; o que está público são os PDFs da pasta, que já são públicos por definição.
+
+**Cuidados que dependem de pessoas**
+- **Tudo o que entra na pasta do Drive vira público** (o Apps Script libera o link de cada PDF). Só PDFs da LIRA nessa pasta; rascunhos com `_` na frente do nome.
+- **FTP sem criptografia:** a hospedagem só aceita FTP comum, então a senha viaja aberta a cada envio. Por isso o envio automático só conecta quando há algo novo. Recomendado: criar na Locaweb um **usuário FTP só para a pasta `public_html/paci27-lira`** e usar esse usuário nos Secrets (com ele, `FTP_DIR` passa a ser `/`). Assim, se a senha vazar, ninguém mexe no WordPress.
+- **GitHub:** quem pode enviar para este repositório pode publicar no site. Manter a verificação em duas etapas ativa na conta e não adicionar colaboradores sem necessidade.
+- **Apps Script:** depois de mudar `apps-script/Code.gs`, atualizar a implantação (ver *Configuração › 2*).
 
 ## Identidade visual
 
