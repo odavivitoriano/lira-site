@@ -8,19 +8,33 @@
  *  - Só entram arquivos PDF que estão direto na pasta (subpastas são ignoradas).
  *  - Arquivos cujo nome começa com "_" ficam ocultos (rascunhos).
  *  - Cada PDF listado fica com "Qualquer pessoa com o link: Leitor", para abrir no site.
- *  - A resposta fica em cache por 60 segundos.
+ *  - A resposta fica em cache por 60 segundos, para todo mundo (não há como pular o cache:
+ *    assim ninguém consegue fazer o script rodar sem parar e gastar a cota da conta).
+ *  - Em caso de erro, a resposta não mostra detalhes; eles ficam no registro do Apps Script.
+ *  - O script não lê nenhum parâmetro do endereço.
  */
 
 var PASTA_ID = '1wS3jay83UjwUk6CLhH7BlZFBmvxBvXS8';
 var CACHE_SEGUNDOS = 60;
 
-function doGet(e) {
-  var semCache = e && e.parameter && e.parameter.nocache;
+function doGet() {
   var cache = CacheService.getScriptCache();
-  var json = semCache ? null : cache.get('lista');
+  var json = cache.get('lista');
   if (!json) {
-    json = JSON.stringify(listar_());
-    try { cache.put('lista', json, CACHE_SEGUNDOS); } catch (err) {}
+    // Uma execução por vez monta a lista; quem chegar junto espera e usa o cache
+    var trava = LockService.getScriptLock();
+    try { trava.waitLock(20000); } catch (err) {}
+    try {
+      json = cache.get('lista');
+      if (!json) {
+        var lista = listar_();
+        json = JSON.stringify(lista);
+        // Erro fica só 10 s no cache, para tentar de novo logo
+        try { cache.put('lista', json, lista.ok ? CACHE_SEGUNDOS : 10); } catch (err) {}
+      }
+    } finally {
+      try { trava.releaseLock(); } catch (err) {}
+    }
   }
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
@@ -43,7 +57,8 @@ function listar_() {
     }
     return { ok: true, geradoEm: new Date().toISOString(), arquivos: arquivos };
   } catch (err) {
-    return { ok: false, erro: String(err && err.message ? err.message : err) };
+    console.error('LIRA: falha ao listar a pasta: ' + (err && err.stack ? err.stack : err));
+    return { ok: false, erro: 'lista indisponível' };
   }
 }
 

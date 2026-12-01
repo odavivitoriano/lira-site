@@ -128,7 +128,9 @@ try {
 
 const saida = {};
 let lidos = 0;
+const ID_VALIDO = /^[A-Za-z0-9_-]{20,100}$/;
 for (const a of arquivos) {
+  if (!a || typeof a.id !== "string" || !ID_VALIDO.test(a.id)) continue;
   const ja = atual[a.id];
   if (ja && ja.versao === a.versao && !REFAZER) {
     saida[a.id] = ja;
@@ -136,7 +138,9 @@ for (const a of arquivos) {
   }
   try {
     const r = await fetch(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(a.id)}&export=download&confirm=t`);
+    if (Number(r.headers.get("content-length") || 0) > 40 * 1024 * 1024) throw new Error("arquivo grande demais");
     const dados = new Uint8Array(await r.arrayBuffer());
+    if (dados.length > 40 * 1024 * 1024) throw new Error("arquivo grande demais");
     if (r.status !== 200 || String.fromCharCode(...dados.slice(0, 5)) !== "%PDF-") throw new Error(`HTTP ${r.status}, não veio um PDF`);
     const info = await extrai(dados, a.nome);
     saida[a.id] = { ...info, versao: a.versao };
@@ -154,3 +158,10 @@ for (const [id, v] of Object.entries(atual)) if (!(id in saida)) saida[id] = v;
 await fs.mkdir("site/assets/data", { recursive: true });
 await fs.writeFile(SAIDA, JSON.stringify(saida));
 console.log(`titulos.json: ${Object.keys(saida).length} arquivos (${lidos} lidos agora)`);
+
+// Avisa o GitHub se o titulos.json mudou em relação ao que está no ar: nas rodadas
+// automáticas (a cada 10 min), o envio por FTP só acontece quando há algo novo.
+const ordena = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+const mudou = ordena(saida) !== ordena(atual);
+console.log(mudou ? "Há títulos novos para publicar." : "Nada novo para publicar.");
+if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `mudou=${mudou}\n`);

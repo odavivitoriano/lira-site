@@ -7,14 +7,17 @@
  * pdf.php?id=ID_DO_DRIVE&baixar=1   baixa o PDF
  * pdf.php?id=ID_DO_DRIVE&aquecer=1  só deixa a cópia pronta em cache (resposta vazia)
  *
- * Só serve arquivos que estão na lista da pasta da LIRA (Apps Script) ou na demonstração.
- * Guarda uma cópia em cache/ para não buscar no Drive a cada leitura.
+ * Só serve arquivos que estão na lista da pasta da LIRA (Apps Script) ou na demonstração,
+ * e só se o conteúdo for de fato um PDF. Guarda uma cópia em cache/ para não buscar no
+ * Drive a cada leitura.
  */
 
 require __DIR__ . '/_lib.php';
 
-$id = isset($_GET['id']) ? (string) $_GET['id'] : '';
-if (!preg_match('/^[A-Za-z0-9_-]{20,100}$/', $id)) sai(400, 'Arquivo inválido.');
+if (!in_array($_SERVER['REQUEST_METHOD'], array('GET', 'HEAD'), true)) { header('Allow: GET, HEAD'); sai(405, 'Método não permitido.'); }
+
+$id = isset($_GET['id']) && is_string($_GET['id']) ? $_GET['id'] : '';
+if (!preg_match($ID_REGEX, $id)) sai(400, 'Arquivo inválido.');
 if (!is_dir($CACHE)) @mkdir($CACHE, 0755, true);
 
 $versoes = versoes_de(@file_get_contents(__DIR__ . '/assets/data/demo.json'), 'criado')
@@ -26,14 +29,20 @@ if (!isset($versoes[$id])) {
 if (!isset($versoes[$id])) sai(404, 'Meditação não encontrada.');
 
 $arquivo = $CACHE . '/' . $id . '-' . $versoes[$id] . '.pdf';
-$conteudo = null;
 if (!is_file($arquivo) || filesize($arquivo) < 100) {
-    list($codigo, $corpo) = baixa('https://drive.usercontent.google.com/download?id=' . rawurlencode($id) . '&export=download&confirm=t', 60);
-    if ($codigo !== 200 || substr($corpo, 0, 5) !== '%PDF-') sai(502, 'Não foi possível buscar o PDF no Google Drive.');
-    if (@file_put_contents($arquivo . '.tmp', $corpo, LOCK_EX) !== false && @rename($arquivo . '.tmp', $arquivo)) {
-        $conteudo = null;
+    $tmp = $arquivo . '.' . getmypid() . '.tmp';
+    $codigo = baixa_para('https://drive.usercontent.google.com/download?id=' . rawurlencode($id) . '&export=download&confirm=t', $tmp, 60, $PDF_MAX_BYTES);
+    $inicio = $codigo === 200 ? (string) @file_get_contents($tmp, false, null, 0, 5) : '';
+    if ($inicio !== '%PDF-') { @unlink($tmp); sai(502, 'Não foi possível buscar o PDF no Google Drive.'); }
+    if (!@rename($tmp, $arquivo)) {
+        // Sem permissão de escrita em cache/: entrega direto do arquivo temporário, se ele existir
+        if (!is_file($tmp)) sai(502, 'Não foi possível guardar o PDF.');
+        $arquivo = $tmp;
+        register_shutdown_function(function () use ($tmp) { @unlink($tmp); });
     } else {
-        $conteudo = $corpo; // sem permissão de escrita: entrega sem guardar
+        // Versões antigas do mesmo arquivo (trocado no Drive) e excesso de cópias saem do cache
+        foreach ((array) glob($CACHE . '/' . $id . '-*.pdf') as $velho) if ($velho !== $arquivo) @unlink($velho);
+        limpa_cache($CACHE, $CACHE_MAX_PDFS);
     }
 }
 
@@ -41,25 +50,20 @@ if (!is_file($arquivo) || filesize($arquivo) < 100) {
 // mais recente assim que a página abre, para a primeira leitura não esperar o Drive).
 if (isset($_GET['aquecer'])) { header('Cache-Control: no-store'); http_response_code(204); exit; }
 
-$nome = isset($_GET['nome']) ? preg_replace('/[^A-Za-z0-9._-]/', '', (string) $_GET['nome']) : '';
+$nome = isset($_GET['nome']) && is_string($_GET['nome']) ? preg_replace('/[^A-Za-z0-9._-]/', '', substr($_GET['nome'], 0, 80)) : '';
 if ($nome === '' || substr($nome, -4) !== '.pdf') $nome = 'LIRA.pdf';
 
-header('X-Content-Type-Options: nosniff');
 if (isset($_GET['baixar'])) {
     // Baixar: tipo genérico + "attachment" para o celular salvar o arquivo
     // em vez de abrir o visualizador de PDF.
     header('Content-Type: application/octet-stream');
-    header('Content-Disposition: attachment; filename="' . $nome . '"; filename*=UTF-8\'\'' . rawurlencode($nome));
+    header('Content-Disposition: attachment; filename="' . $nome . '"');
     header('Cache-Control: private, no-transform, max-age=3600');
 } else {
     header('Content-Type: application/pdf');
     header('Content-Disposition: inline; filename="' . $nome . '"');
     header('Cache-Control: public, no-transform, max-age=3600');
 }
-if ($conteudo !== null) {
-    header('Content-Length: ' . strlen($conteudo));
-    echo $conteudo;
-} else {
-    header('Content-Length: ' . filesize($arquivo));
-    readfile($arquivo);
-}
+header('Content-Length: ' . filesize($arquivo));
+if ($_SERVER['REQUEST_METHOD'] === 'HEAD') exit;
+readfile($arquivo);

@@ -111,12 +111,15 @@
   // Um título escrito no nome do arquivo vale mais; sem ele, usa o título de dentro do PDF.
   function prepara(arquivos, titulos) {
     titulos = titulos || {};
+    // Só ids no formato do Google Drive (a lista vem de fora do site)
+    arquivos = (arquivos || []).filter(function (a) { return a && typeof a.id === "string" && /^[A-Za-z0-9_-]{20,100}$/.test(a.id); });
     var todos = arquivos.map(function (a) {
       var info = leNome(a.nome);
-      var doPdf = titulos[a.id] || {};
+      var doPdf = (Object.prototype.hasOwnProperty.call(titulos, a.id) && titulos[a.id]) || {};
+      var texto = function (v) { return typeof v === "string" ? v.slice(0, 200) : ""; };
       // No manual, o texto grande da 1ª página costuma ser um título de seção, não o nome do manual
-      var titulo = info.titulo || (info.manual ? "" : doPdf.titulo) || "";
-      var salmo = info.salmo || doPdf.salmo || null;
+      var titulo = info.titulo || (info.manual ? "" : texto(doPdf.titulo)) || "";
+      var salmo = info.salmo || texto(doPdf.salmo) || null;
       return {
         id: a.id,
         numero: info.numero,
@@ -125,7 +128,7 @@
         titulo: titulo || salmo || String(a.nome || "").replace(/\.pdf$/i, ""),
         semTitulo: !titulo,
         // Subtítulo do PDF: as emoções tratadas na meditação (ex.: "Perturbação e ira")
-        subtitulo: info.manual ? "" : (doPdf.tema || ""),
+        subtitulo: info.manual ? "" : texto(doPdf.tema),
         criado: new Date(a.criado)
       };
     });
@@ -600,7 +603,7 @@
       f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?start=" + encodeURIComponent(inicio) + "&autoplay=1&rel=0&playsinline=1";
       f.title = "Live de abertura do PACI27: a dinâmica da LIRA";
       f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-      f.allowFullscreen = true;
+      f.referrerPolicy = "strict-origin-when-cross-origin";
       v.parentNode.replaceChild(f, v);
       f.focus();
     });

@@ -4,6 +4,9 @@ name: Publicar na Locaweb
 #    e grava site/assets/data/titulos.json.
 # 2. Envia a pasta site/ para pacificadores.org/paci27-lira/ (só o que mudou).
 # Roda a cada envio para o GitHub e a cada 10 minutos, para pegar PDFs novos.
+# Nas rodadas automáticas, só conecta no FTP quando há títulos novos: o FTP da hospedagem
+# não aceita conexão criptografada (FTPS), então a senha viaja aberta a cada conexão.
+# Ações de terceiros fixadas pelo commit (não pela etiqueta), para não mudarem sem aviso.
 on:
   push:
     branches: [main]
@@ -14,6 +17,9 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-locaweb
@@ -29,26 +35,29 @@ jobs:
         if: env.FTP_CONFIGURADO != 'true'
         run: echo "::notice::Configure FTP_SERVER, FTP_USERNAME e FTP_PASSWORD em Settings > Secrets and variables > Actions para publicar."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.FTP_CONFIGURADO == 'true'
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: env.FTP_CONFIGURADO == 'true'
         with:
           node-version: 20
 
       - name: Ler títulos de dentro dos PDFs
+        id: titulos
         if: env.FTP_CONFIGURADO == 'true'
         continue-on-error: true
         env:
           LIRA_ENDPOINT: https://script.google.com/macros/s/AKfycbzbYv1D1Y00MLDba5CN4wSSpLBIRvV78ahO1ZtMBvgxCXUu8NJwnb_g787Np_20bVmBow/exec
         run: |
-          npm install --no-save --silent pdfjs-dist@4.10.38
+          npm install --no-save --silent --ignore-scripts pdfjs-dist@4.10.38
           node scripts/titulos.mjs
 
       - name: Enviar por FTP
-        if: env.FTP_CONFIGURADO == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        if: env.FTP_CONFIGURADO == 'true' && (github.event_name != 'schedule' || steps.titulos.outputs.mudou == 'true')
+        uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}

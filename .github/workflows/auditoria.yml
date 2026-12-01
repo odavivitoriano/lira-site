@@ -1,7 +1,9 @@
-name: Auditoria de segurança (temporário)
+name: Auditoria de segurança
+# Testes só de leitura no site no ar (cabeçalhos, arquivos que não devem ser públicos,
+# entradas estranhas no pdf.php). Rode em Actions > Auditoria de segurança > Run workflow.
 on:
   push:
-    paths: [".github/workflows/auditoria.yml", "scripts/auditoria.sh", "scripts/teste-ftps.mjs"]
+    paths: [".github/workflows/auditoria.yml", "scripts/auditoria.sh"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,16 +11,11 @@ jobs:
   auditar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Esperar a publicação terminar
+        if: github.event_name == 'push'
+        run: sleep 100
       - name: Site no ar
         run: bash scripts/auditoria.sh
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - name: FTP criptografado (FTPS) disponível?
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          npm install --no-save --silent --ignore-scripts basic-ftp@5
-          node scripts/teste-ftps.mjs
