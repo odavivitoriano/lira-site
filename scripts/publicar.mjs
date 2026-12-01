@@ -6,6 +6,7 @@
 //   node scripts/publicar.mjs
 // Variáveis opcionais: LIRA_SITE (padrão https://pacificadores.org/paci27-lira/),
 //                      LIRA_TOKEN (só para testes locais; no Actions o token é pedido ao GitHub).
+// Primeira instalação numa pasta vazia: o publicar.php precisa chegar lá uma vez pelo FTP.
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
