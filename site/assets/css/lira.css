@@ -145,7 +145,9 @@ a { color: inherit; }
 }
 
 /* Como fazer: trecho da live + manual (arquivo 00) ------------------------ */
-.guia { padding: 64px 0 0; }
+/* A seção do vídeo e do manual leva o próprio respiro embaixo: quando ainda não há
+   meditações publicadas, é ela que encosta na seção preta "Sobre a LIRA". */
+.guia { padding: 64px 0 88px; }
 .guia__titulo { margin: 0 0 24px; font-family: var(--f-titulo); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; font-size: clamp(34px, 4.4vw, 52px); text-wrap: balance; }
 .guia__grade { display: grid; gap: 24px; }
 .guia__texto { display: flex; flex-direction: column; gap: 20px; font-size: 17px; line-height: 1.55; max-width: 52ch; }
@@ -177,7 +179,7 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .video__capa, .video__play { transition: none; } }
 
 /* Lista (recentes) ------------------------------------------------------ */
-.lista { padding: 64px 0 24px; }
+.lista { padding: 0 0 24px; }
 .lista__cabeca { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid var(--preto); }
 .lista__conta { font-weight: 700; font-size: 15px; white-space: nowrap; }
 .lista__itens { list-style: none; margin: 0; padding: 0; }
@@ -219,7 +221,7 @@ a { color: inherit; }
 
 /* Galeria (todas) ------------------------------------------------------- */
 .galeria { padding: 56px 0 88px; }
-.lista[hidden] + .galeria { padding-top: 64px; }
+.lista[hidden] + .galeria { padding-top: 0; }
 .galeria__grade {
   list-style: none; margin: 28px 0 0; padding: 0;
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px;
