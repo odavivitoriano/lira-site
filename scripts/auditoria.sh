@@ -34,7 +34,7 @@ st "$B/pdf.php?id[]=x"
 st "$B/pdf.php?id=$ID&aquecer=1"
 echo "-- nome com quebra de linha (injeção de cabeçalho):"
 curl -s -D - -o /dev/null -m 30 "$B/pdf.php?id=$ID&baixar=1&nome=a%0d%0aSet-Cookie:%20x=1.pdf" | grep -iE '^(content-disposition|set-cookie)'
-echo "######## publicar.php (só o GitHub pode publicar)"
+echo "######## publicar.php (só o GitHub pode publicar: esperado 405, 401, 403)"
 st "$B/publicar.php"
 st "$B/publicar.php" -X POST -H "Content-Type: application/json" -d '{"acao":"comparar"}'
 st "$B/publicar.php" -X POST -H "X-Lira-Token: eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJyZXBvc2l0b3J5IjoieCJ9.eA" -d '{"acao":"comparar"}'

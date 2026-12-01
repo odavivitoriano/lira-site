@@ -10,6 +10,8 @@ DirectoryIndex index.html
 </IfModule>
 
 # Segurança --------------------------------------------------------------------
+# A publicação é feita por HTTPS pelo publicar.php (só aceita o GitHub Actions deste
+# repositório; ver scripts/publicar.mjs). O FTP fica só de reserva.
 # Arquivos que começam com "." (ex.: .ftp-deploy-sync-state.json, que o deploy deixa
 # no servidor) ou "_" (ex.: _lib.php) não são abertos pelo navegador.
 <FilesMatch "^[._]">
