@@ -10,7 +10,7 @@ if (basename($_SERVER['SCRIPT_FILENAME']) === '_lib.php') { http_response_code(4
 header_remove('X-Powered-By');
 header('X-Content-Type-Options: nosniff'); // os outros cabeçalhos de segurança vêm do .htaccess
 
-$ENDPOINT = 'https://script.google.com/macros/s/AKfycbzbYv1D1Y00MLDba5CN4wSSpLBIRvV78ahO1ZtMBvgxCXUu8NJwnb_g787Np_20bVmBow/exec';
+$ENDPOINT = 'https://script.google.com/macros/s/AKfycbxC_iy-A6rgQJGTBm_sOCfMBBbj0SToZ1zp0xLfUsGCD6iT6owgujqD4-igG3ocB9CbPg/exec';
 $CACHE = __DIR__ . '/cache';
 $LISTA_SEGUNDOS = 120;
 $PDF_MAX_BYTES = 40 * 1024 * 1024;   // um PDF da LIRA tem algumas centenas de KB; acima disso, recusa
