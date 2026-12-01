@@ -1,0 +1,24 @@
+name: Auditoria de segurança (temporário)
+on:
+  push:
+    paths: [".github/workflows/auditoria.yml", "scripts/auditoria.sh", "scripts/teste-ftps.mjs"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Site no ar
+        run: bash scripts/auditoria.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: FTP criptografado (FTPS) disponível?
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          npm install --no-save --silent --ignore-scripts basic-ftp@5
+          node scripts/teste-ftps.mjs
