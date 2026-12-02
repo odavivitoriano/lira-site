@@ -28,7 +28,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 | `Título da meditação` | não | Título grande. Sem título, o salmo vira o título. |
 
 - **Título, salmo e subtítulo de dentro do PDF:** a cada 10 minutos o GitHub lê a 1ª página de cada PDF novo e guarda em `site/assets/data/titulos.json`. Por isso `LIRA 01.pdf` já basta. O subtítulo (as emoções tratadas, ex.: "Perturbação e ira") aparece no destaque, nas recentes e no alto de cada capa da galeria.
-- **Destaque:** em dezembro, fica a meditação do dia (horário de Brasília); se ela ainda não saiu, ou fora de dezembro, fica a de número mais alto. A do dia seguinte, publicada na véspera, aparece nas recentes como "Amanhã".
+- **Destaque:** sempre a meditação mais recente (a de número mais alto), mesmo a do dia seguinte publicada na véspera; a data mostra "Para amanhã". O /hoje abre essa mesma.
 - **Manual:** o arquivo com número `00` (ex.: `LIRA 00.pdf`, `00 - Manual da LIRA.pdf`) ou com "manual" no nome não entra na lista. Enquanto não há meditações, ele fica no destaque. Ele aparece na seção "Entenda como fazer as meditações" e abre em `pacificadores.org/paci27-lira/manual`.
 - Arquivo que começa com `_` (ex.: `_rascunho.pdf`) **não aparece** no site.
 - Só PDFs soltos na pasta aparecem; subpastas são ignoradas.
@@ -50,7 +50,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 
 | Link | Abre |
 |---|---|
-| `pacificadores.org/paci27-lira/hoje` | a meditação do dia (ou a mais recente), já no leitor |
+| `pacificadores.org/paci27-lira/hoje` | a meditação mais recente, já no leitor |
 | `pacificadores.org/paci27-lira/manual` | o manual (arquivo 00) |
 | `pacificadores.org/paci27-lira/05` | a meditação 05 (troque pelo número) |
 

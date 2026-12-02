@@ -533,13 +533,10 @@
       }
       return;
     }
-    var hoje = hojeBrasilia();
-    var doDia = hoje.mes === 11 ? itens.filter(function (i) { return i.numero === hoje.dia; })
-      .sort(function (a, b) { return b.criado - a.criado; })[0] : null;
-    var ultima = itens.reduce(function (a, b) {
+    // Destaque e /hoje: sempre a meditação mais recente (mesmo a de amanhã, publicada na véspera)
+    var maisRecente = itens.reduce(function (a, b) {
       return (b.numero > a.numero || (b.numero === a.numero && b.criado > a.criado)) ? b : a;
     });
-    var maisRecente = doDia || ultima;
     maisRecenteAtual = maisRecente;
     var recentes = itens.filter(function (i) { return i !== maisRecente; })
       .sort(function (a, b) { return (b.criado - a.criado) || (b.numero - a.numero); })
