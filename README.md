@@ -27,7 +27,7 @@ O site em pacificadores.org/paci27-lira lê a lista e monta a página
 | `Salmo 42` | não | Aparece como rótulo. Aceita `Salmos 42 e 43`, `Sl 42`. |
 | `Título da meditação` | não | Título grande. Sem título, o salmo vira o título. |
 
-- **Título, salmo e subtítulo de dentro do PDF:** a cada 10 minutos o GitHub lê a 1ª página de cada PDF novo e guarda em `site/assets/data/titulos.json`. Por isso `LIRA 01.pdf` já basta. O subtítulo (as emoções tratadas, ex.: "Perturbação e ira") aparece no destaque, nas recentes e no alto de cada capa da galeria.
+- **Título, salmo e subtítulo de dentro do PDF:** a cada 10 minutos o GitHub lê a 1ª página de cada PDF novo e guarda em `site/assets/data/titulos.json`. Por isso `LIRA 01.pdf` já basta. O subtítulo (as emoções tratadas, ex.: "Perturbação e ira") aparece no destaque, nas recentes e no alto de cada capa da galeria. Enquanto o titulos.json ainda não tem um PDF novo, o próprio navegador de quem abre o site lê a 1ª página e mostra o título na hora (mesma regra).
 - **Destaque:** sempre a meditação mais recente (a de número mais alto), mesmo a do dia seguinte publicada na véspera; a data mostra "Para amanhã". O /hoje abre essa mesma.
 - **Manual:** o arquivo com número `00` (ex.: `LIRA 00.pdf`, `00 - Manual da LIRA.pdf`) ou com "manual" no nome não entra na lista. Enquanto não há meditações, ele fica no destaque. Ele aparece na seção "Entenda como fazer as meditações" e abre em `pacificadores.org/paci27-lira/manual`.
 - Arquivo que começa com `_` (ex.: `_rascunho.pdf`) **não aparece** no site.

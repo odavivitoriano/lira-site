@@ -684,6 +684,7 @@
         mostrada = nova;
       }
       preparaLeitura(maisRecenteAtual);
+      completaTitulos(dados);
     })
     .catch(function (e) {
       if (mostrada === null) falha(e && e.message ? e.message : e);
@@ -691,6 +692,102 @@
     })
     .finally(function () { $("destaque").removeAttribute("aria-busy"); });
 
+  // ---------- título de PDF novo, lido aqui mesmo no navegador ----------
+  // Quando aparece um PDF que o GitHub ainda não leu (titulos.json), o próprio navegador lê a
+  // 1ª página e mostra o título na hora (mesma regra do scripts/titulos.mjs). Fica guardado
+  // neste aparelho até o titulos.json oficial chegar.
+  var IGNORAR = [/^lira$/i, /^paci\s*27$/i, /^miss[aã]o\s+amme$/i, /^lira\s*\|\s*\d+$/i, /^\d{1,3}$/,
+    /^(medita[cç][aã]o|devocional|lira)\s*[#nº°.:-]*\s*\d{1,3}$/i, /^(salmos?|sl)\.?\s*\d/i,
+    /^\d{1,2}\s+de\s+[a-zà-ú]+(\s+de\s+\d{4})?$/i, /^(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)/i];
+  function ignora(t) { return IGNORAR.some(function (re) { return re.test(t); }); }
+  function extraiTitulo(itens) {
+    var linhas = [];
+    itens.forEach(function (it) {
+      var texto = (it.str || "").replace(/\s+/g, " ");
+      if (!texto) return;
+      var t = it.transform;
+      var tam = Math.round(Math.sqrt(t[2] * t[2] + t[3] * t[3]) * 10) / 10 || Math.round((it.height || 0) * 10) / 10;
+      var x = t[4], y = Math.round(t[5]);
+      var linha = linhas.filter(function (l) { return Math.abs(l.y - y) <= 2 && Math.abs(l.tam - tam) <= 0.6; })[0];
+      if (linha) {
+        var separa = x - linha.fim > tam * 0.18 && !/ $/.test(linha.texto) && !/^ /.test(texto);
+        linha.texto += (separa ? " " : "") + texto;
+        linha.fim = Math.max(linha.fim, x + (it.width || 0));
+      } else if (texto.trim()) {
+        linhas.push({ y: y, tam: tam, texto: texto, fim: x + (it.width || 0) });
+      }
+    });
+    linhas.forEach(function (l) { l.texto = l.texto.replace(/\s+/g, " ").trim(); });
+    linhas.sort(function (a, b) { return b.y - a.y; });
+    var tudo = linhas.map(function (l) { return l.texto; }).join("\n");
+    var ms = tudo.match(/\b(Salmos?|Sl)\.?\s*(\d{1,3}(?:\s*(?:[-–]|e|,)\s*\d{1,3})*)/i);
+    var salmo = ms ? ((/^salmos$/i.test(ms[1]) || /\d\s*(?:[-–]|e|,)\s*\d/.test(ms[2])) ? "Salmos " : "Salmo ") + ms[2].replace(/\s+/g, " ").trim() : "";
+    var cand = linhas.filter(function (l) { return l.texto.length >= 3 && !ignora(l.texto); });
+    var titulo = "", tema = "";
+    if (cand.length) {
+      var maior = Math.max.apply(null, cand.map(function (l) { return l.tam; }));
+      var tams = linhas.map(function (l) { return l.tam; }).sort(function (a, b) { return a - b; });
+      var comum = tams[Math.floor(tams.length / 2)] || 0;
+      if (maior >= comum * 1.15) {
+        var idx = -1;
+        linhas.some(function (l, i) { if (cand.indexOf(l) >= 0 && l.tam === maior) { idx = i; return true; } return false; });
+        var partes = [linhas[idx].texto];
+        for (var i = idx + 1; i < linhas.length && partes.length < 3; i++) {
+          if (Math.abs(linhas[i].tam - maior) > 0.6 || ignora(linhas[i].texto)) break;
+          partes.push(linhas[i].texto);
+        }
+        titulo = partes.join(" ").replace(/\s+/g, " ").trim().replace(/^\d{1,3}\s*[.)\-–—:]\s*/, "");
+        var prox = linhas[idx + partes.length];
+        if (prox && prox.texto.length <= 40 && !/[.:;]$/.test(prox.texto) && !/^(leitura|texto|lectio)\b/i.test(prox.texto) && !ignora(prox.texto)) tema = prox.texto;
+      }
+    }
+    if (titulo.length > 120) titulo = "";
+    return { titulo: titulo, salmo: salmo, tema: tema };
+  }
+  function completaTitulos(dados) {
+    if (DEMO) return;
+    var titulos = dados.titulos || {};
+    var faltam = (dados.arquivos || []).filter(function (a) {
+      if (!a || typeof a.id !== "string" || !/^[A-Za-z0-9_-]{20,100}$/.test(a.id)) return false;
+      if (Object.prototype.hasOwnProperty.call(titulos, a.id)) return false;
+      var info = leNome(a.nome);
+      return !info.manual && !info.titulo;
+    }).slice(0, 4);
+    if (!faltam.length) return;
+    var achados = {}, ler = [];
+    var chave = function (a) { return "lira-titulo:" + a.id + ":" + (a.atualizado || a.criado || ""); };
+    faltam.forEach(function (a) {
+      try { var c = JSON.parse(localStorage.getItem(chave(a)) || "null"); if (c && c.titulo) { achados[a.id] = c; return; } } catch (e) {}
+      ler.push(a);
+    });
+    var aplica = function () {
+      if (!Object.keys(achados).length) return;
+      var t = {};
+      for (var k in titulos) t[k] = titulos[k];
+      for (var j in achados) t[j] = achados[j];
+      mostra(prepara(dados.arquivos, t), true);
+    };
+    aplica();
+    if (!ler.length || economia()) return;
+    carregaPdfjs().then(function (lib) {
+      return ler.reduce(function (fila, a) {
+        return fila.then(function () {
+          var opcoes = { url: BASE + "pdf.php?id=" + encodeURIComponent(a.id), isEvalSupported: false, disableFontFace: true };
+          if (trabalhador) opcoes.worker = trabalhador;
+          return lib.getDocument(opcoes).promise.then(function (doc) {
+            return doc.getPage(1).then(function (p) { return p.getTextContent(); }).then(function (c) {
+              var r = extraiTitulo(c.items);
+              if (r.titulo) {
+                achados[a.id] = r;
+                try { localStorage.setItem(chave(a), JSON.stringify(r)); } catch (e) {}
+              }
+            }).finally(function () { doc.destroy(); });
+          }).catch(function () {});
+        });
+      }, Promise.resolve());
+    }).then(aplica).catch(function () {});
+  }
+
   // exposto só para testes
-  window.__lira = { leNome: leNome };
+  window.__lira = { leNome: leNome, extraiTitulo: extraiTitulo };
 })();
