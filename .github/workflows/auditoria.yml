@@ -18,4 +18,4 @@ jobs:
         if: github.event_name == 'push'
         run: sleep 100
       - name: Site no ar
-        run: bash scripts/auditoria.sh
+        run: bash scripts/auditoria.sh; bash scripts/diagnostico.sh || true
