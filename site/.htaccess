@@ -3,9 +3,10 @@ DirectoryIndex index.html
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /paci27-lira/
-  # Sempre HTTPS. A Locaweb atende primeiro (nginx) e avisa o Apache pelo X-Forwarded-Proto.
+  # Sempre HTTPS, no mesmo domínio em que o site foi aberto (missaoamme.org provisório;
+  # depois pacificadores.org). A Locaweb atende primeiro (nginx) e avisa o Apache pelo X-Forwarded-Proto.
   RewriteCond %{HTTP:X-Forwarded-Proto} =http
-  RewriteRule ^ https://pacificadores.org%{REQUEST_URI} [R=301,L]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   RewriteRule ^(hoje|manual|[0-9]{1,3})/?$ index.html [L]
   # Painel interno de acessos (os números só aparecem com a chave do painel)
   RewriteRule ^painel/?$ painel.html [L]
@@ -26,6 +27,10 @@ DirectoryIndex index.html
   </IfModule>
 </FilesMatch>
 
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Host "(^|\.)pacificadores\.org$" HSTS_PACI
+</IfModule>
+
 <IfModule mod_headers.c>
   Header always unset X-Powered-By
   Header unset X-Powered-By
@@ -35,8 +40,9 @@ DirectoryIndex index.html
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
   Header always set Cross-Origin-Opener-Policy "same-origin"
   # Navegador só volta ao pacificadores.org por HTTPS (vale para o domínio todo, por 180 dias;
-  # os navegadores ignoram este aviso quando ele chega por HTTP)
-  Header always set Strict-Transport-Security "max-age=15552000"
+  # os navegadores ignoram este aviso quando ele chega por HTTP). Só no pacificadores.org:
+  # no missaoamme.org (site da Missão AMME) a decisão é de quem cuida dele.
+  Header always set Strict-Transport-Security "max-age=15552000" env=HSTS_PACI
   # Política de conteúdo da página: só scripts do próprio site; fontes do Adobe Fonts;
   # vídeo do YouTube (sem cookies); a lista vem do próprio site ou do Apps Script.
   # (Não vale para o pdf.php: o visualizador de PDF do navegador precisa ficar livre.)

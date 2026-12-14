@@ -1,6 +1,13 @@
 # lira-site
 
-Site da **LIRA**, a matéria preparatória do PACI27: <https://pacificadores.org/paci27-lira/>
+Site da **LIRA**, a matéria preparatória do PACI27: <https://missaoamme.org/paci27-lira/> (provisório, enquanto o pacificadores.org está fora do ar; depois volta para <https://pacificadores.org/paci27-lira/>)
+
+> **Domínio:** fica num lugar só, a variável `DOMINIO` em *Settings › Secrets and variables › Actions › Variables*
+> (sem ela, o padrão é `https://missaoamme.org`). O caminho `/paci27-lira/` é sempre o mesmo. Na hora de publicar,
+> `scripts/dominio.mjs` troca `https://pacificadores.org/` pelo domínio escolhido nos endereços completos do HTML;
+> o `.htaccess` usa o domínio em que a página foi aberta. No missaoamme.org, a primeira publicação vai pelo FTP com os
+> Secrets `AMME_FTP_SERVER`, `AMME_FTP_USERNAME` e `AMME_FTP_PASSWORD` (pasta: variável `AMME_FTP_DIR`, padrão
+> `/public_html/paci27-lira/`); depois vai por HTTPS. Os links abaixo valem nos dois domínios.
 
 ## Como funciona
 

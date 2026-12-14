@@ -12,7 +12,8 @@ import fs from "node:fs/promises";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const ENDPOINT = process.env.LIRA_ENDPOINT || "";
-const SITE = process.env.LIRA_SITE || "https://pacificadores.org/paci27-lira/";
+const DOMINIO = (process.env.DOMINIO || "https://missaoamme.org").trim().replace(/\/+$/, "");
+const SITE = process.env.LIRA_SITE || `${DOMINIO}/paci27-lira/`;
 const SAIDA = "site/assets/data/titulos.json";
 const REFAZER = process.env.LIRA_REFAZER === "1"; // relê todos os PDFs (ao mudar a regra)
 const REGRA = 2; // aumente quando mudar a regra abaixo, para reler tudo

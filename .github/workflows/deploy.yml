@@ -2,7 +2,7 @@ name: Publicar na Locaweb
 
 # 1. Lê o título e o salmo de dentro de cada PDF novo da pasta da LIRA (scripts/titulos.mjs)
 #    e grava site/assets/data/titulos.json.
-# 2. Publica a pasta site/ em pacificadores.org/paci27-lira/ (só o que mudou) por HTTPS,
+# 2. Publica a pasta site/ em <DOMINIO>/paci27-lira/ (só o que mudou) por HTTPS,
 #    pelo site/publicar.php (scripts/publicar.mjs). Não usa senha: o GitHub emite um token
 #    assinado para esta execução (OIDC) e o publicar.php confere esse token.
 # 3. Só se a publicação por HTTPS falhar e os Secrets de FTP existirem: envia por FTP.
@@ -10,6 +10,14 @@ name: Publicar na Locaweb
 #    estiver funcionando, apague os Secrets FTP_* e o FTP deixa de ser usado.
 # Roda a cada envio para o GitHub e a cada 10 minutos, para pegar PDFs novos; nas rodadas
 # automáticas, só publica quando há títulos novos.
+#
+# Domínio: variável DOMINIO (Settings › Secrets and variables › Actions › Variables).
+# Sem ela, o padrão é https://missaoamme.org, provisório enquanto o pacificadores.org
+# estiver fora do ar. O caminho depois do domínio (/paci27-lira/) é sempre o mesmo.
+#   missaoamme.org    → Secrets AMME_FTP_SERVER, AMME_FTP_USERNAME, AMME_FTP_PASSWORD
+#                       (pasta: variável AMME_FTP_DIR, padrão /public_html/paci27-lira/)
+#   pacificadores.org → Secrets FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
+#                       (pasta: variável FTP_DIR, padrão /public_html/paci27-lira/)
 # Ações de terceiros fixadas pelo commit (não pela etiqueta), para não mudarem sem aviso.
 on:
   push:
@@ -34,7 +42,7 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     env:
-      FTP_CONFIGURADO: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+      DOMINIO: ${{ vars.DOMINIO || 'https://missaoamme.org' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -44,6 +52,17 @@ jobs:
         with:
           node-version: 20
 
+      - name: Escolher o destino
+        env:
+          TEM_AMME: ${{ secrets.AMME_FTP_SERVER != '' && secrets.AMME_FTP_USERNAME != '' && secrets.AMME_FTP_PASSWORD != '' }}
+          TEM_PACI: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+        run: |
+          case "$DOMINIO" in
+            *missaoamme.org*) echo "NA_AMME=true" >> "$GITHUB_ENV"; echo "FTP_CONFIGURADO=$TEM_AMME" >> "$GITHUB_ENV" ;;
+            *)                echo "NA_AMME=false" >> "$GITHUB_ENV"; echo "FTP_CONFIGURADO=$TEM_PACI" >> "$GITHUB_ENV" ;;
+          esac
+          echo "Destino: ${DOMINIO%/}/paci27-lira/"
+
       - name: Ler títulos de dentro dos PDFs
         id: titulos
         continue-on-error: true
@@ -52,6 +71,9 @@ jobs:
         run: |
           npm install --no-save --silent --ignore-scripts pdfjs-dist@4.10.38
           node scripts/titulos.mjs
+
+      - name: Ajustar os endereços para o domínio
+        run: node scripts/dominio.mjs
 
       - name: Publicar por HTTPS
         id: https
@@ -63,15 +85,19 @@ jobs:
         if: steps.https.outcome == 'failure' && env.FTP_CONFIGURADO == 'true'
         uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          server: ${{ env.NA_AMME == 'true' && secrets.AMME_FTP_SERVER || secrets.FTP_SERVER }}
+          username: ${{ env.NA_AMME == 'true' && secrets.AMME_FTP_USERNAME || secrets.FTP_USERNAME }}
+          password: ${{ env.NA_AMME == 'true' && secrets.AMME_FTP_PASSWORD || secrets.FTP_PASSWORD }}
+          protocol: ${{ (env.NA_AMME == 'true' && (vars.AMME_FTP_PROTOCOL || 'ftp')) || vars.FTP_PROTOCOL || 'ftp' }}
           local-dir: ./site/
-          server-dir: ${{ vars.FTP_DIR || '/public_html/paci27-lira/' }}
+          server-dir: ${{ (env.NA_AMME == 'true' && (vars.AMME_FTP_DIR || '/public_html/paci27-lira/')) || vars.FTP_DIR || '/public_html/paci27-lira/' }}
 
       - name: Falhou?
         if: steps.https.outcome == 'failure' && env.FTP_CONFIGURADO != 'true'
         run: |
-          echo "::error::A publicação por HTTPS falhou e não há FTP de reserva. Veja o passo 'Publicar por HTTPS'."
+          if [ "$NA_AMME" = "true" ]; then
+            echo "::error::A publicação por HTTPS falhou e não há FTP de reserva. Na primeira vez no missaoamme.org isso é esperado: cadastre os Secrets AMME_FTP_SERVER, AMME_FTP_USERNAME e AMME_FTP_PASSWORD (FTP da hospedagem do missaoamme.org) e rode de novo."
+          else
+            echo "::error::A publicação por HTTPS falhou e não há FTP de reserva. Veja o passo 'Publicar por HTTPS'."
+          fi
           exit 1
