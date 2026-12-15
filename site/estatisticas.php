@@ -30,6 +30,33 @@ foreach ((array) glob($ESTAT_DIR . '/*.json') as $arq) {
     $d = json_decode((string) @file_get_contents($arq), true);
     if (is_array($d)) $dias[$nome] = $d;
 }
+// Números trazidos de outro domínio (ex.: pacificadores.org enquanto o site esteve no missaoamme.org).
+// Os arquivos AAAA-MM-DD.json de lá vão, por FTP, para cache/importados/<origem>/ e são somados
+// aos daqui, dia a dia. A pasta cache/ não abre pelo navegador e a publicação nunca mexe nela.
+function estat_junta($a, $b) {
+    if (is_numeric($a) && is_numeric($b)) return (int) $a + (int) $b;
+    if (is_array($a) && is_array($b)) {
+        foreach ($b as $k => $v) $a[$k] = array_key_exists($k, $a) ? estat_junta($a[$k], $v) : $v;
+        return $a;
+    }
+    return $a === null ? $b : $a;
+}
+$importados = array();
+foreach ((array) glob($CACHE . '/importados/*', GLOB_ONLYDIR) as $pasta) {
+    $origem = basename($pasta);
+    if (!preg_match('/^[a-z0-9.-]{1,60}$/', $origem)) continue;
+    foreach ((array) glob($pasta . '/*.json') as $arq) {
+        $nome = basename($arq, '.json');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $nome)) continue;
+        $d = json_decode((string) @file_get_contents($arq), true);
+        if (!is_array($d)) continue;
+        $dias[$nome] = isset($dias[$nome]) ? estat_junta($dias[$nome], $d) : $d;
+        if (!isset($importados[$origem])) $importados[$origem] = array('de' => $nome, 'ate' => $nome, 'dias' => 0);
+        $importados[$origem]['de'] = min($importados[$origem]['de'], $nome);
+        $importados[$origem]['ate'] = max($importados[$origem]['ate'], $nome);
+        $importados[$origem]['dias']++;
+    }
+}
 ksort($dias);
 $agora = estat_agora();
 echo json_encode(array(
@@ -37,4 +64,5 @@ echo json_encode(array(
     'hoje' => $agora->format('Y-m-d'),
     'agora' => $agora->format('c'),
     'dias' => (object) $dias,
+    'importados' => (object) $importados,
 ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

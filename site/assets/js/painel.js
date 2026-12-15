@@ -124,6 +124,12 @@
       $("pn-painel").hidden = false;
       var hora = new Date(stats.agora);
       $("pn-atualizado").textContent = "Atualizado às " + dois(hora.getHours()) + ":" + dois(hora.getMinutes()) + " (horário de Brasília)";
+      var imp = stats.importados || {}, notas = [];
+      Object.keys(imp).forEach(function (o) {
+        var x = imp[o], br = function (d) { return d.slice(8, 10) + "/" + d.slice(5, 7); };
+        notas.push("inclui " + o + " de " + br(x.de) + " a " + br(x.ate));
+      });
+      if (notas.length) $("pn-atualizado").textContent += ". Os números " + notas.join("; ") + ".";
       desenha();
     }).catch(function (e) {
       if (e && e.chave) { guardaChave(null); chave = null; pedeChave("Essa chave não vale (ou foi trocada). Peça o link novo do painel."); return; }
