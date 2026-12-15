@@ -11,13 +11,17 @@ name: Publicar na Locaweb
 # Roda a cada envio para o GitHub e a cada 10 minutos, para pegar PDFs novos; nas rodadas
 # automáticas, só publica quando há títulos novos.
 #
-# Domínio: variável DOMINIO (Settings › Secrets and variables › Actions › Variables).
-# Sem ela, o padrão é https://missaoamme.org, provisório enquanto o pacificadores.org
-# estiver fora do ar. O caminho depois do domínio (/paci27-lira/) é sempre o mesmo.
-#   missaoamme.org    → Secrets AMME_FTP_SERVER, AMME_FTP_USERNAME, AMME_FTP_PASSWORD
-#                       (pasta: variável AMME_FTP_DIR, padrão /public_html/paci27-lira/)
+# Domínio: https://pacificadores.org (env DOMINIO, logo abaixo). De 14 a 15/12/2026 o site
+# esteve provisoriamente em https://missaoamme.org/paci27-lira/. Nas rodadas que não são as
+# automáticas, depois de publicar aqui o workflow:
+#   - troca o que está no missaoamme.org por um redirecionamento 301 para o mesmo caminho neste
+#     domínio (scripts/pacote-redirecionamento.sh), e os links já enviados continuam funcionando;
+#   - copia por FTP os números do painel de lá para cache/importados/missaoamme.org/ daqui
+#     (scripts/importar-numeros.sh), e o painel soma os dois.
 #   pacificadores.org → Secrets FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
 #                       (pasta: variável FTP_DIR, padrão /public_html/paci27-lira/)
+#   missaoamme.org    → Secrets AMME_FTP_SERVER, AMME_FTP_USERNAME, AMME_FTP_PASSWORD
+#                       (pasta: variável AMME_FTP_DIR, padrão /public_html/paci27-lira/)
 # Ações de terceiros fixadas pelo commit (não pela etiqueta), para não mudarem sem aviso.
 on:
   push:
@@ -42,7 +46,7 @@ jobs:
   publicar:
     runs-on: ubuntu-latest
     env:
-      DOMINIO: ${{ vars.DOMINIO || 'https://missaoamme.org' }}
+      DOMINIO: https://pacificadores.org   # para publicar em outro domínio, troque aqui
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -101,3 +105,26 @@ jobs:
             echo "::error::A publicação por HTTPS falhou e não há FTP de reserva. Veja o passo 'Publicar por HTTPS'."
           fi
           exit 1
+
+      - name: Redirecionar o endereço provisório (missaoamme.org) para cá
+        if: github.event_name != 'schedule' && env.DOMINIO == 'https://pacificadores.org'
+        id: redireciona
+        continue-on-error: true
+        run: |
+          bash scripts/pacote-redirecionamento.sh "${DOMINIO}/paci27-lira/"
+          PUBLICAR_PASTA=_redirecionamento LIRA_SITE=https://missaoamme.org/paci27-lira/ node scripts/publicar.mjs
+
+      - name: Trazer os números do painel do missaoamme.org
+        if: github.event_name != 'schedule' && env.DOMINIO == 'https://pacificadores.org'
+        continue-on-error: true
+        env:
+          DE_SERVIDOR: ${{ secrets.AMME_FTP_SERVER }}
+          DE_USUARIO: ${{ secrets.AMME_FTP_USERNAME }}
+          DE_SENHA: ${{ secrets.AMME_FTP_PASSWORD }}
+          DE_DIR: ${{ vars.AMME_FTP_DIR || '/public_html/paci27-lira/' }}
+          PARA_SERVIDOR: ${{ secrets.FTP_SERVER }}
+          PARA_USUARIO: ${{ secrets.FTP_USERNAME }}
+          PARA_SENHA: ${{ secrets.FTP_PASSWORD }}
+          PARA_DIR: ${{ vars.FTP_DIR || '/public_html/paci27-lira/' }}
+          ORIGEM: missaoamme.org
+        run: bash scripts/importar-numeros.sh

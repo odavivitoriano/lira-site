@@ -2,15 +2,14 @@
 // pelo domínio onde ele vai ser publicado agora. Roda no GitHub Actions, antes de publicar, só na
 // cópia que vai para o servidor: o repositório continua com https://pacificadores.org/.
 //
-// O domínio fica num lugar só: a variável DOMINIO do workflow (padrão: https://missaoamme.org,
-// enquanto o pacificadores.org estiver fora do ar). O caminho depois do domínio não muda.
+// O domínio fica num lugar só: a variável DOMINIO do workflow (padrão: https://pacificadores.org). O caminho depois do domínio não muda.
 //
 // Uso: DOMINIO=https://missaoamme.org node scripts/dominio.mjs
 import fs from "node:fs/promises";
 import path from "node:path";
 
 const ORIGINAL = "https://pacificadores.org/";
-const DOMINIO = (process.env.DOMINIO || "https://missaoamme.org").trim().replace(/\/+$/, "") + "/";
+const DOMINIO = (process.env.DOMINIO || "https://pacificadores.org").trim().replace(/\/+$/, "") + "/";
 const PASTA = path.resolve("site");
 const EXTENSOES = new Set([".html", ".xml", ".txt", ".webmanifest"]);
 
