@@ -140,7 +140,8 @@ a { color: inherit; }
 /* Textura de papel por cima, modo Clarear (Lighten), 40% */
 .textura {
   position: absolute; inset: 0; pointer-events: none;
-  background: url("../img/textura.jpg") center / cover;
+  /* Ladrilho espelhado (sem emenda) em densidade 2x: fica nítido em telas retina e não estica em telas grandes */
+  background: url("../img/textura-2x.jpg") 0 0 / 900px 600px repeat;
   mix-blend-mode: lighten; opacity: .4;
 }
 
